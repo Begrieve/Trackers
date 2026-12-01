@@ -3,15 +3,16 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
-import { rememberOrderEmail } from "@/actions/settings";
+import { forgetRecipient, noteRecipientUsed, saveRecipient } from "@/actions/settings";
 import { mailtoHref, type OrderEmail } from "@/lib/order-email";
+import type { Recipient } from "@/lib/settings";
 import type { ActionState } from "@/actions/customers";
 
 function Save() {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className="btn-secondary" disabled={pending}>
-      {pending ? "Saving…" : "Remember"}
+      {pending ? "Saving…" : "Save to the list"}
     </button>
   );
 }
@@ -25,16 +26,18 @@ function Save() {
  */
 export function EmailOrder({
   email,
-  defaultTo,
+  recipients,
 }: {
   email: OrderEmail;
-  defaultTo: string | null;
+  recipients: Recipient[];
 }) {
-  const [to, setTo] = useState(defaultTo ?? "");
+  const [to, setTo] = useState(recipients[0]?.address ?? "");
   const [showing, setShowing] = useState(false);
-  const [state, formAction] = useActionState<ActionState, FormData>(rememberOrderEmail, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(saveRecipient, {});
 
-  const ready = to.trim().includes("@");
+  const address = to.trim().toLowerCase();
+  const ready = address.includes("@");
+  const known = recipients.some((r) => r.address.toLowerCase() === address);
 
   return (
     <section className="card space-y-3 p-4">
@@ -47,6 +50,48 @@ export function EmailOrder({
           to make and what to collect. It goes from your address, so a reply comes back to you.
         </p>
       </div>
+
+      {recipients.length > 0 ? (
+        <div>
+          <p className="label">Saved addresses</p>
+          <ul className="flex flex-wrap gap-2">
+            {recipients.map((person) => {
+              const chosen = person.address.toLowerCase() === address;
+              return (
+                <li
+                  key={person.id}
+                  className={`flex items-center gap-1 rounded-full py-1 pl-3 pr-1 text-sm ring-1 ring-inset transition ${
+                    chosen
+                      ? "bg-fg text-bg ring-fg"
+                      : "bg-surface text-fg-muted ring-line hover:bg-surface-2"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTo(person.address)}
+                    className="font-semibold"
+                    title={person.address}
+                  >
+                    {person.name ?? person.address}
+                  </button>
+                  <form action={forgetRecipient}>
+                    <input type="hidden" name="id" value={person.id} />
+                    <button
+                      type="submit"
+                      aria-label={`Forget ${person.name ?? person.address}`}
+                      className={`rounded-full px-1.5 leading-none ${
+                        chosen ? "hover:bg-bg/20" : "hover:bg-danger-soft hover:text-danger"
+                      }`}
+                    >
+                      ×
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1">
@@ -64,9 +109,18 @@ export function EmailOrder({
         {/* A real button while there is nowhere to send it: an anchor with no
             href is not a link, and a screen reader would skip past it. */}
         {ready ? (
-          <a href={mailtoHref(to, email)} className="btn-primary">
-            Write the email
-          </a>
+          <form action={noteRecipientUsed}>
+            <input type="hidden" name="address" value={address} />
+            <a
+              href={mailtoHref(to, email)}
+              className="btn-primary"
+              // Opening the draft is what counts as using an address, so the
+              // one you reach for most ends up offered first.
+              onClick={(e) => (e.currentTarget.closest("form") as HTMLFormElement)?.requestSubmit()}
+            >
+              Write the email
+            </a>
+          </form>
         ) : (
           <button type="button" className="btn-primary opacity-50" disabled>
             Write the email
@@ -74,18 +128,13 @@ export function EmailOrder({
         )}
       </div>
 
-      {to.trim() && to.trim() !== (defaultTo ?? "") ? (
-        <form action={formAction} className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="email" value={to.trim()} />
-          <p className="text-sm text-fg-muted">Use this address next time?</p>
-          <Save />
-        </form>
-      ) : null}
-
-      {defaultTo && !to.trim() ? (
-        <form action={formAction} className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="email" value="" />
-          <p className="text-sm text-fg-muted">Stop remembering {defaultTo}?</p>
+      {ready && !known ? (
+        <form action={formAction} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="address" value={address} />
+          <label className="min-w-0 flex-1">
+            <span className="label">Call them (optional)</span>
+            <input name="name" className="field" placeholder="Jane" />
+          </label>
           <Save />
         </form>
       ) : null}

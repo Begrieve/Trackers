@@ -12,7 +12,7 @@ import { ItemBatchPicker, OrderBatchPicker } from "./item-batch";
 import { EditItems, EditPayment } from "./corrections";
 import { EmailOrder } from "@/components/email-order";
 import { buildOrderEmail } from "@/lib/order-email";
-import { readSetting, ORDER_EMAIL_TO } from "@/lib/settings";
+import { mailRecipients } from "@/lib/settings";
 import { stockByVariety } from "@/lib/stock";
 import { batchStockFor } from "@/lib/shelf";
 import { shortfallByOrder } from "@/lib/deliveries";
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const db = await getDb();
   const { id } = await params;
-  const [order, batches, products, varieties, emailTo, head, openOrders, stockBatches] =
+  const [order, batches, products, varieties, recipients, head, openOrders, stockBatches] =
     await Promise.all([
     getOrder(id),
     db.batch.findMany({
@@ -36,7 +36,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       select: { id: true, name: true, unitLabel: true, unitPrice: true },
     }),
     db.variety.findMany({ select: { id: true, name: true } }),
-    readSetting(ORDER_EMAIL_TO),
+    mailRecipients(),
     headers(),
     // The email says what is still to cook for this order, which only makes
     // sense against every other open order competing for the same kimchi.
@@ -240,7 +240,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
       </section>
 
-      <EmailOrder email={email} defaultTo={emailTo} />
+      <EmailOrder email={email} recipients={recipients} />
 
       <section className="card p-4">
         <h2 className="mb-3 font-bold text-fg">Payments</h2>

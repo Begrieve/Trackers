@@ -309,9 +309,14 @@ Sending it from the server instead would mean paying a mail service and verifyin
 domain to be allowed to write to anyone but yourself — a lot of apparatus for an email
 you are going to glance at before sending anyway.
 
-The address is remembered after the first time, on the server rather than in the
-browser, so it is the same on the phone and the laptop and for whoever else signs in.
-Clear the box and save to forget it.
+Addresses are kept as a list, shown as **Saved addresses** on the panel itself — which
+is the only place they are needed, so there is no settings page to go hunting through.
+Tap one to send there, tap its × to forget it, and type a new one to be offered the
+chance to save it with a name. The one used most recently is offered first, so whoever
+you mail most ends up at the front without arranging anything.
+
+The list lives on the server rather than in the browser, so it is the same on the phone
+and the laptop and for whoever else signs in.
 
 ## The demo account
 
