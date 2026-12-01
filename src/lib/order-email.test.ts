@@ -41,54 +41,54 @@ test("a line with no kimchi type behind it is left out rather than guessed at", 
 });
 
 test("the subject says who and how many, so it reads in a notification", () => {
-  assert.equal(buildOrderEmail(order(), names).subject, "Kimchi order — Grace Kim — 5 jars");
+  assert.equal(buildOrderEmail(order(), { varietyNames: names }).subject, "Kimchi order — Grace Kim — 5 jars");
 });
 
 test("one jar is not 1 jars", () => {
   const one = order({
     items: [{ name: "Napa 16 oz", quantity: 1, unitPrice: 1500, jarWeightOz: 16, varietyId: NAPA }],
   });
-  assert.match(buildOrderEmail(one, names).subject, /1 jar$/);
+  assert.match(buildOrderEmail(one, { varietyNames: names }).subject, /1 jar$/);
 });
 
 test("an unpaid order says what to collect at the door", () => {
-  assert.match(buildOrderEmail(order(), names).body, /\$95\.00 to collect on delivery\./);
+  assert.match(buildOrderEmail(order(), { varietyNames: names }).body, /\$95\.00 to collect on delivery\./);
 });
 
 test("a prepaid order says to collect nothing", () => {
   const paid = order({ payments: [{ amount: 9500 }] });
-  assert.match(buildOrderEmail(paid, names).body, /Paid in full — \$95\.00\. Nothing to collect\./);
+  assert.match(buildOrderEmail(paid, { varietyNames: names }).body, /Paid in full — \$95\.00\. Nothing to collect\./);
 });
 
 test("a part-paid order shows both halves, so neither is a surprise", () => {
   const part = order({ payments: [{ amount: 3000 }] });
-  assert.match(part.payments.length ? buildOrderEmail(part, names).body : "", /\$30\.00 of \$95\.00 paid — \$65\.00 still to collect\./);
+  assert.match(part.payments.length ? buildOrderEmail(part, { varietyNames: names }).body : "", /\$30\.00 of \$95\.00 paid — \$65\.00 still to collect\./);
 });
 
 test("a cancelled order says so instead of asking for money", () => {
   const dead = order({ status: "CANCELLED" as const });
-  const body = buildOrderEmail(dead, names).body;
+  const body = buildOrderEmail(dead, { varietyNames: names }).body;
   assert.match(body, /Cancelled\./);
   assert.ok(!/to collect/.test(body));
 });
 
 test("the due date and phone are included when there is one, and skipped when not", () => {
-  const plain = buildOrderEmail(order(), names).body;
+  const plain = buildOrderEmail(order(), { varietyNames: names }).body;
   assert.ok(!/Wanted by/.test(plain));
   assert.ok(!/Phone/.test(plain));
 
   const full = buildOrderEmail(
     order({ dueAt: new Date(2026, 11, 5), customer: { name: "Grace Kim", phone: "(555) 010-4417" } }),
-    names,
+    { varietyNames: names },
   ).body;
   assert.match(full, /Wanted by Dec 5, 2026/);
   assert.match(full, /Phone \(555\) 010-4417/);
 });
 
 test("a link back to the order is added only when the address is known", () => {
-  assert.ok(!/Open it in the tracker/.test(buildOrderEmail(order(), names).body));
+  assert.ok(!/Open it in the tracker/.test(buildOrderEmail(order(), { varietyNames: names }).body));
   assert.match(
-    buildOrderEmail(order(), names, "https://kimchi.example.com").body,
+    buildOrderEmail(order(), { varietyNames: names, origin: "https://kimchi.example.com" }).body,
     /Open it in the tracker: https:\/\/kimchi\.example\.com\/orders\/o1/,
   );
 });
@@ -117,7 +117,59 @@ test("weights are listed by kimchi, not by how the number happens to sort", () =
   ]);
 });
 
-test("an open order asks for the kimchi; a delivered one just records it", () => {
-  assert.match(buildOrderEmail(order(), names).body, /\nTo make\n/);
-  assert.match(buildOrderEmail(order({ status: "DELIVERED" as const }), names).body, /\nThat came to\n/);
+test("the order's own weight is stated whatever its status", () => {
+  assert.match(buildOrderEmail(order(), { varietyNames: names }).body, /\nThat comes to\n  7 lb of Napa cabbage kimchi/);
+  assert.match(
+    buildOrderEmail(order({ status: "DELIVERED" as const }), { varietyNames: names }).body,
+    /\nThat comes to\n/,
+  );
+});
+
+test("what is still to make is reported, not re-derived from the order", () => {
+  const body = buildOrderEmail(order(), {
+    varietyNames: names,
+    stillToMake: [{ name: "Napa cabbage kimchi", weightOz: 48 }],
+  }).body;
+  assert.match(body, /\nStill to make\n  3 lb of Napa cabbage kimchi/);
+});
+
+test("an order already covered says so outright", () => {
+  const body = buildOrderEmail(order(), { varietyNames: names, stillToMake: [] }).body;
+  assert.match(body, /\nStill to make\n  Nothing — it is all made already\./);
+});
+
+test("nothing is claimed about cooking when it was not worked out", () => {
+  assert.ok(!/Still to make/.test(buildOrderEmail(order(), { varietyNames: names }).body));
+});
+
+test("leftovers are listed with the batch and the day it was made", () => {
+  const body = buildOrderEmail(order(), {
+    varietyNames: names,
+    shelf: [
+      { code: "B-261018-1", madeOn: new Date(2026, 9, 18), name: "Napa cabbage kimchi", weightOz: 64 },
+    ],
+  }).body;
+  assert.match(body, /\nAlready on the shelf\n  4 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026/);
+});
+
+test("a long tail of part-used batches is summarised rather than listed out", () => {
+  const shelf = Array.from({ length: 9 }, (_, i) => ({
+    code: `B-${i}`,
+    madeOn: new Date(2026, 9, i + 1),
+    name: "Napa cabbage kimchi",
+    weightOz: 16,
+  }));
+  const body = buildOrderEmail(order(), { varietyNames: names, shelf }).body;
+  assert.equal((body.match(/— B-/g) ?? []).length, 6);
+  assert.match(body, /…and 3 more batches with some left/);
+});
+
+test("a delivered order talks about neither cooking nor the shelf", () => {
+  const body = buildOrderEmail(order({ status: "DELIVERED" as const }), {
+    varietyNames: names,
+    stillToMake: [{ name: "Napa cabbage kimchi", weightOz: 48 }],
+    shelf: [{ code: "B-1", madeOn: new Date(2026, 9, 18), name: "Napa cabbage kimchi", weightOz: 64 }],
+  }).body;
+  assert.ok(!/Still to make/.test(body));
+  assert.ok(!/Already on the shelf/.test(body));
 });

@@ -262,8 +262,14 @@ Jars
   2 x Napa cabbage kimchi — 32 oz
   3 x Napa cabbage kimchi — 16 oz
 
-To make
+That comes to
   7 lb of Napa cabbage kimchi
+
+Still to make
+  1 lb of Napa cabbage kimchi
+
+Already on the shelf
+  6 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026
 
 Money
   $95.00 to collect on delivery.
@@ -272,10 +278,21 @@ Open it in the tracker: https://…/orders/…
 ```
 
 The weight is the point. "3 jars" is not an instruction and "32 oz" is not either once
-an order mixes sizes; **7 lb of napa** is something someone can act on. An open order
-says *To make*; a delivered one says *That came to*, since by then it is a record
-rather than a request. Money reads as one line, whichever of the three states it is
-in — to collect, part paid, or paid in full — and a cancelled order asks for nothing.
+an order mixes sizes; **7 lb of napa** is something someone can act on.
+
+**Still to make** is the order's weight less what is already cooked, and **Already on
+the shelf** is what is left in each batch, oldest first, so a request to cook says what
+is in the fridge rather than leaving someone to go and look. When an order is covered
+it says so outright — *Nothing — it is all made already.*
+
+That subtraction is the delivery run's own, not a second copy of it: open orders are
+served oldest first and the spare is carried from one to the next, so two orders are
+never both told the same spare pound covers them, and the email can never disagree with
+**Make next**. A delivered order drops both sections — nothing is owed and the shelf has
+moved on since.
+
+Money reads as one line, whichever of the three states it is in — to collect, part paid,
+or paid in full — and a cancelled order asks for nothing.
 
 It is a **draft, not a send**. The app composes the mail and your own mail app sends
 it, which means it arrives from your address and a reply comes straight back to you.

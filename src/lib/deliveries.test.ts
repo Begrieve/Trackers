@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRun } from "./deliveries";
+import { buildRun, shortfallByOrder } from "./deliveries";
 import type { FullOrder } from "./ledger";
 
 function order(o: {
@@ -175,4 +175,53 @@ test("an attached line never appears on the make-list", () => {
     order({ id: "a", name: "Dion", orderedAt: new Date(2026, 8, 1), items: [["Napa", 5, 1500, "b1", "B-1"]] }),
   ]);
   assert.equal(run.toMakeWeightOz, 0);
+});
+
+test("two orders are never both told the same spare pound covers them", () => {
+  const spare = new Map([["Napa", 160]]); // 10 lb on the shelf
+  const older = order({
+    id: "first",
+    name: "Dion",
+    orderedAt: new Date(2026, 0, 1),
+    items: [["Napa", 8, 1500, null, null]], // wants 8 lb
+  });
+  const newer = order({
+    id: "second",
+    name: "Fabian",
+    orderedAt: new Date(2026, 0, 5),
+    items: [["Napa", 8, 1500, null, null]], // wants 8 lb
+  });
+
+  const perOrder = shortfallByOrder([newer, older], spare);
+  assert.deepEqual(perOrder.get("first"), [], "the older order is covered by the 10 lb");
+  assert.equal(perOrder.get("second")?.[0].weightOz, 96, "the newer one is 6 lb short");
+
+  // and the run's own total is the sum of the two, not a third answer
+  const run = buildRun([newer, older], spare);
+  assert.equal(run.toMakeWeightOz, 96);
+});
+
+test("a line that names its batch needs nothing cooked for it", () => {
+  const attached = order({
+    id: "o",
+    name: "Dion",
+    orderedAt: new Date(2026, 0, 1),
+    items: [["Napa", 4, 1500, "b1", "B-1"]],
+  });
+  assert.deepEqual(shortfallByOrder([attached], new Map()).get("o"), []);
+});
+
+test("a weight is named by the kimchi, never by a jar size", () => {
+  const big = order({
+    id: "o",
+    name: "Dion",
+    orderedAt: new Date(2026, 0, 1),
+    items: [["Napa — 16 oz", 4, 1500, null, null]],
+  });
+  const plain = shortfallByOrder([big], new Map()).get("o");
+  assert.equal(plain?.[0].name, "Napa — 16 oz", "with nothing better to go on, the product name stands");
+
+  const named = shortfallByOrder([big], new Map(), { "Napa — 16 oz": "Napa cabbage kimchi" }).get("o");
+  assert.equal(named?.[0].name, "Napa cabbage kimchi");
+  assert.equal(buildRun([big], new Map(), { "Napa — 16 oz": "Napa cabbage kimchi" }).toMake[0].name, "Napa cabbage kimchi");
 });

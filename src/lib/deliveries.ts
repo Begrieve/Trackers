@@ -35,6 +35,62 @@ export type Run = {
   toMakeWeightOz: number;
 };
 
+/**
+ * What each open order still needs cooked, after the kimchi already made has
+ * been shared out.
+ *
+ * Oldest order first, and the spare is carried from one order to the next, so
+ * two orders are never both told the same spare pound covers them. The make
+ * list is the sum of these, so a single order's answer and the whole run's
+ * answer are the same arithmetic and cannot drift apart.
+ */
+export function shortfallByOrder(
+  orders: FullOrder[],
+  spareByVariety: Map<string, number> = new Map(),
+  varietyNames: Record<string, string> = {},
+): Map<string, ToMake[]> {
+  const byAge = [...orders]
+    .filter((o) => o.status === "PENDING")
+    .sort((a, b) => a.orderedAt.getTime() - b.orderedAt.getTime());
+
+  const spare = new Map(spareByVariety);
+  const result = new Map<string, ToMake[]>();
+
+  for (const order of byAge) {
+    const rows = new Map<string, ToMake>();
+
+    for (const item of order.items) {
+      // A line that names its batch is already set aside: those jars exist and
+      // nothing has to be cooked for them.
+      if (item.batchId) continue;
+      const varietyId = item.varietyId ?? item.productId;
+      const wanted = item.quantity * (item.jarWeightOz ?? 16);
+
+      const available = spare.get(varietyId) ?? 0;
+      const short = Math.max(wanted - available, 0);
+      spare.set(varietyId, Math.max(available - wanted, 0));
+      if (short === 0) continue;
+
+      // Named by the kimchi, not the product: a weight does not belong to a
+      // jar size, and "60 lb of Napa — 16 oz" reads as nonsense.
+      const row = rows.get(varietyId) ?? {
+        varietyId,
+        name: varietyNames[varietyId] ?? item.name,
+        weightOz: 0,
+      };
+      row.weightOz += short;
+      rows.set(varietyId, row);
+    }
+
+    result.set(
+      order.id,
+      [...rows.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  return result;
+}
+
 function toStop(order: FullOrder): Stop {
   const math = orderMath(order);
   const codes = [...new Set(order.items.map((i) => i.batch?.code).filter(Boolean))] as string[];
@@ -62,7 +118,11 @@ function toStop(order: FullOrder): Stop {
  * from what open orders need so the make-list doesn't ask for kimchi that is
  * already sitting in the fridge.
  */
-export function buildRun(orders: FullOrder[], spareByVariety: Map<string, number> = new Map()): Run {
+export function buildRun(
+  orders: FullOrder[],
+  spareByVariety: Map<string, number> = new Map(),
+  varietyNames: Record<string, string> = {},
+): Run {
   const open = orders.filter((o) => o.status === "PENDING");
 
   // Oldest order first: whoever has waited longest gets handed their jars first.
@@ -75,26 +135,18 @@ export function buildRun(orders: FullOrder[], spareByVariety: Map<string, number
     (readinessOf(order).ready ? ready : waiting).push(toStop(order));
   }
 
-  // What the next cook needs: the weight behind every unattached line on an
-  // open order, less any spare already made. The subtraction is carried across
-  // orders, so two orders cannot both be told the same spare pound covers them.
+  const perOrder = shortfallByOrder(orders, spareByVariety, varietyNames);
+
   const needed = new Map<string, ToMake>();
-  const spare = new Map(spareByVariety);
-
-  for (const order of byAge) {
-    for (const item of order.items) {
-      if (item.batchId) continue;
-      const varietyId = item.varietyId ?? item.productId;
-      const wanted = item.quantity * (item.jarWeightOz ?? 16);
-
-      const available = spare.get(varietyId) ?? 0;
-      const short = Math.max(wanted - available, 0);
-      spare.set(varietyId, Math.max(available - wanted, 0));
-      if (short === 0) continue;
-
-      const row = needed.get(varietyId) ?? { varietyId, name: item.name, weightOz: 0 };
-      row.weightOz += short;
-      needed.set(varietyId, row);
+  for (const rows of perOrder.values()) {
+    for (const line of rows) {
+      const row = needed.get(line.varietyId) ?? {
+        varietyId: line.varietyId,
+        name: line.name,
+        weightOz: 0,
+      };
+      row.weightOz += line.weightOz;
+      needed.set(line.varietyId, row);
     }
   }
 
