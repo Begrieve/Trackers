@@ -28,7 +28,7 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
     await db.product.deleteMany();
     await db.variety.deleteMany();
     await db.user.deleteMany();
-    await db.setting.deleteMany();
+    await db.mailRecipient.deleteMany();
 
     await db.user.create({
       data: {
@@ -243,6 +243,11 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         note: "Ours for the week",
         wentOutOn: ago(9),
       },
+    });
+
+    // So the address list is not empty the first time the demo is opened.
+    await db.mailRecipient.create({
+      data: { name: "Jane (kitchen)", address: "jane@example.com" },
     });
 
     return { products: products.length, people: people.length };

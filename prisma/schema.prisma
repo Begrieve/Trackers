@@ -36,13 +36,20 @@ model Customer {
   @@index([name])
 }
 
-/// Small odds and ends the app remembers between visits, like the address
-/// orders get emailed to. A table rather than an environment variable so it
-/// can be changed from the app, and so the demo keeps its own.
-model Setting {
-  key       String   @id
-  value     String
-  updatedAt DateTime @updatedAt
+/// Addresses orders get emailed to — your wife, a friend who helps with a
+/// run. Kept as rows rather than one remembered value, because there is
+/// usually more than one and replacing the last one silently is no way to
+/// treat an address book.
+model MailRecipient {
+  id         String   @id @default(cuid())
+  /// What to call them in the list. Optional: an address alone is enough.
+  name       String?
+  address    String   @unique
+  /// So the one used most recently is the one offered first.
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([lastUsedAt])
 }
 
 model Variety {
