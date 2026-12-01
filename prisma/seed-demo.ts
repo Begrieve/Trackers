@@ -28,6 +28,7 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
     await db.product.deleteMany();
     await db.variety.deleteMany();
     await db.user.deleteMany();
+    await db.setting.deleteMany();
 
     await db.user.create({
       data: {

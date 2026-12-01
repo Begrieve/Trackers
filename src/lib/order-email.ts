@@ -1,0 +1,107 @@
+import { formatDate, formatMoney } from "./money";
+import { formatWeight } from "./weight";
+
+/**
+ * An order written out for someone to read in their inbox.
+ *
+ * Plain text on purpose: it has to survive every mail app, and it is meant to
+ * be glanced at on a phone. The weight to make is spelled out because that is
+ * the part a request to cook actually turns on — "3 jars" is not an
+ * instruction, "3 lb of napa" is.
+ */
+
+export type EmailableOrder = {
+  id: string;
+  status: "PENDING" | "DELIVERED" | "CANCELLED";
+  orderedAt: Date | string;
+  dueAt: Date | string | null;
+  notes?: string | null;
+  customer: { name: string; phone?: string | null };
+  items: {
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    jarWeightOz: number;
+    varietyId: string | null;
+  }[];
+  payments: { amount: number }[];
+};
+
+export type OrderEmail = { subject: string; body: string };
+
+/** Jars of the same kimchi add up to a weight, whatever sizes they came in. */
+export function toMakeLines(
+  items: EmailableOrder["items"],
+  varietyNames: Record<string, string>,
+): string[] {
+  const byVariety = new Map<string, number>();
+  for (const item of items) {
+    if (!item.varietyId) continue;
+    const oz = item.quantity * item.jarWeightOz;
+    byVariety.set(item.varietyId, (byVariety.get(item.varietyId) ?? 0) + oz);
+  }
+  // Sorted by kimchi, not by the formatted weight — "2 lb" sorting before
+  // "8 lb" is luck, and "10 lb" would sort before both.
+  return [...byVariety.entries()]
+    .map(([varietyId, oz]) => ({ name: varietyNames[varietyId] ?? "kimchi", oz }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((row) => `${formatWeight(row.oz)} of ${row.name}`);
+}
+
+function moneyLine(total: number, paid: number, status: EmailableOrder["status"]): string {
+  if (status === "CANCELLED") return "Cancelled.";
+  const owed = total - paid;
+  if (paid === 0) return `${formatMoney(total)} to collect on delivery.`;
+  if (owed <= 0) return `Paid in full — ${formatMoney(paid)}. Nothing to collect.`;
+  return `${formatMoney(paid)} of ${formatMoney(total)} paid — ${formatMoney(owed)} still to collect.`;
+}
+
+export function buildOrderEmail(
+  order: EmailableOrder,
+  varietyNames: Record<string, string> = {},
+  origin?: string,
+): OrderEmail {
+  const jars = order.items.reduce((sum, i) => sum + i.quantity, 0);
+  const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+
+  const subject = `Kimchi order — ${order.customer.name} — ${jars} ${jars === 1 ? "jar" : "jars"}`;
+
+  const lines: string[] = [`Order for ${order.customer.name}`, ""];
+  lines.push(`Ordered ${formatDate(order.orderedAt)}`);
+  if (order.dueAt) lines.push(`Wanted by ${formatDate(order.dueAt)}`);
+  if (order.customer.phone) lines.push(`Phone ${order.customer.phone}`);
+
+  lines.push("", "Jars");
+  for (const item of order.items) {
+    lines.push(`  ${item.quantity} x ${item.name}`);
+  }
+
+  const toMake = toMakeLines(order.items, varietyNames);
+  if (toMake.length > 0) {
+    // On an open order this is the ask; on a finished one it is a record.
+    lines.push("", order.status === "PENDING" ? "To make" : "That came to");
+    for (const line of toMake) lines.push(`  ${line}`);
+  }
+
+  lines.push("", "Money", `  ${moneyLine(total, paid, order.status)}`);
+
+  if (order.notes?.trim()) {
+    lines.push("", "Notes", `  ${order.notes.trim()}`);
+  }
+
+  if (origin) {
+    lines.push("", `Open it in the tracker: ${origin}/orders/${order.id}`);
+  }
+
+  return { subject, body: lines.join("\n") };
+}
+
+/** A mailto link the phone or laptop hands to whatever mail app is set up. */
+export function mailtoHref(to: string, email: OrderEmail): string {
+  const query = new URLSearchParams({ subject: email.subject, body: email.body });
+  // URLSearchParams encodes a space as "+", which some mail clients paste
+  // literally into the message rather than reading as a space.
+  const params = query.toString().replace(/\+/g, "%20");
+  return `mailto:${encodeURIComponent(to.trim())}?${params}`;
+}
