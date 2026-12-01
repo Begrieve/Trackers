@@ -29,6 +29,25 @@ export type EmailableOrder = {
 
 export type OrderEmail = { subject: string; body: string };
 
+/** A batch with kimchi still in it, as the shelf lines read it. */
+export type ShelfLine = { code: string; madeOn: Date | string; name: string; weightOz: number };
+
+export type OrderEmailContext = {
+  varietyNames?: Record<string, string>;
+  origin?: string;
+  /**
+   * What this order still needs cooked, after the kimchi already made has been
+   * shared out across open orders. Undefined means it was not worked out, and
+   * the email says nothing rather than guessing.
+   */
+  stillToMake?: { varietyId?: string; name: string; weightOz: number }[];
+  /** What is physically left in each batch, oldest first. */
+  shelf?: ShelfLine[];
+};
+
+/** Keeps the mail short when there is a long tail of part-used batches. */
+const SHELF_LINES = 6;
+
 /** Jars of the same kimchi add up to a weight, whatever sizes they came in. */
 export function toMakeLines(
   items: EmailableOrder["items"],
@@ -58,9 +77,9 @@ function moneyLine(total: number, paid: number, status: EmailableOrder["status"]
 
 export function buildOrderEmail(
   order: EmailableOrder,
-  varietyNames: Record<string, string> = {},
-  origin?: string,
+  context: OrderEmailContext = {},
 ): OrderEmail {
+  const { varietyNames = {}, origin, stillToMake, shelf } = context;
   const jars = order.items.reduce((sum, i) => sum + i.quantity, 0);
   const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
@@ -77,11 +96,33 @@ export function buildOrderEmail(
     lines.push(`  ${item.quantity} x ${item.name}`);
   }
 
-  const toMake = toMakeLines(order.items, varietyNames);
-  if (toMake.length > 0) {
-    // On an open order this is the ask; on a finished one it is a record.
-    lines.push("", order.status === "PENDING" ? "To make" : "That came to");
-    for (const line of toMake) lines.push(`  ${line}`);
+  const weights = toMakeLines(order.items, varietyNames);
+  if (weights.length > 0) {
+    lines.push("", "That comes to");
+    for (const line of weights) lines.push(`  ${line}`);
+  }
+
+  // Only on an open order: on a delivered one nothing is owed and the shelf
+  // has already moved on.
+  if (order.status === "PENDING" && stillToMake) {
+    lines.push("", "Still to make");
+    if (stillToMake.length === 0) {
+      lines.push("  Nothing — it is all made already.");
+    } else {
+      for (const row of stillToMake) {
+        const name = (row.varietyId && varietyNames[row.varietyId]) || row.name;
+        lines.push(`  ${formatWeight(row.weightOz)} of ${name}`);
+      }
+    }
+  }
+
+  if (order.status === "PENDING" && shelf && shelf.length > 0) {
+    lines.push("", "Already on the shelf");
+    for (const row of shelf.slice(0, SHELF_LINES)) {
+      lines.push(`  ${formatWeight(row.weightOz)} of ${row.name} — ${row.code}, made ${formatDate(row.madeOn)}`);
+    }
+    const rest = shelf.length - SHELF_LINES;
+    if (rest > 0) lines.push(`  …and ${rest} more ${rest === 1 ? "batch" : "batches"} with some left`);
   }
 
   lines.push("", "Money", `  ${moneyLine(total, paid, order.status)}`);

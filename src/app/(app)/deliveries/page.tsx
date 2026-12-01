@@ -66,7 +66,8 @@ export default async function DeliveriesPage() {
   );
 
   const spare = new Map(stock.map((row) => [row.varietyId, row.spare]));
-  const run = buildRun(orders, spare);
+  const varietyNames = Object.fromEntries(yields.map((y) => [y.varietyId, y.name]));
+  const run = buildRun(orders, spare, varietyNames);
 
   return (
     <div className="space-y-8">

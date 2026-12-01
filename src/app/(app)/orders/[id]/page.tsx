@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getOrder } from "@/lib/queries";
+import { getOrder, getOrders } from "@/lib/queries";
 import { BUCKET_CLASS, BUCKET_LABEL, bucketOf, orderMath } from "@/lib/ledger";
 import { formatDate, formatMoney, toDateInputValue } from "@/lib/money";
 import { deleteOrder, deletePayment, markPaidInFull, setOrderStatus, updateOrder } from "@/actions/orders";
@@ -13,6 +13,9 @@ import { EditItems, EditPayment } from "./corrections";
 import { EmailOrder } from "@/components/email-order";
 import { buildOrderEmail } from "@/lib/order-email";
 import { readSetting, ORDER_EMAIL_TO } from "@/lib/settings";
+import { stockByVariety } from "@/lib/stock";
+import { batchStockFor } from "@/lib/shelf";
+import { shortfallByOrder } from "@/lib/deliveries";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +23,8 @@ export const dynamic = "force-dynamic";
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const db = await getDb();
   const { id } = await params;
-  const [order, batches, products, varieties, emailTo, head] = await Promise.all([
+  const [order, batches, products, varieties, emailTo, head, openOrders, stockBatches] =
+    await Promise.all([
     getOrder(id),
     db.batch.findMany({
       orderBy: [{ madeOn: "desc" }],
@@ -34,6 +38,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     db.variety.findMany({ select: { id: true, name: true } }),
     readSetting(ORDER_EMAIL_TO),
     headers(),
+    // The email says what is still to cook for this order, which only makes
+    // sense against every other open order competing for the same kimchi.
+    getOrders(),
+    db.batch.findMany({
+      select: {
+        id: true,
+        code: true,
+        madeOn: true,
+        yields: { select: { varietyId: true, name: true, weightOz: true } },
+        orderItems: { select: { varietyId: true, quantity: true, jarWeightOz: true } },
+        allocations: { select: { varietyId: true, quantity: true, jarWeightOz: true } },
+      },
+    }),
   ]);
   if (!order) notFound();
 
@@ -42,7 +59,55 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   // order. Behind a proxy the forwarded header is the real one.
   const host = head.get("x-forwarded-host") ?? head.get("host");
   const origin = host ? `${head.get("x-forwarded-proto") ?? "https"}://${host}` : undefined;
-  const email = buildOrderEmail(order, varietyNames, origin);
+  // The same arithmetic the delivery run uses, so the email and the run can
+  // never tell you two different things about the same cook.
+  const stock = stockByVariety(
+    stockBatches.flatMap((b) => b.yields),
+    openOrders.flatMap((o) =>
+      o.items
+        .filter((i) => i.varietyId)
+        .map((i) => ({
+          varietyId: i.varietyId!,
+          name: i.name,
+          quantity: i.quantity,
+          jarWeightOz: i.jarWeightOz ?? 16,
+          batchId: i.batchId,
+          status: o.status,
+        })),
+    ),
+    stockBatches.flatMap((b) =>
+      b.allocations
+        .filter((a) => a.varietyId)
+        .map((a) => ({
+          varietyId: a.varietyId!,
+          name: "",
+          quantity: a.quantity,
+          jarWeightOz: a.jarWeightOz,
+        })),
+    ),
+  );
+  const spare = new Map(stock.map((row) => [row.varietyId, row.spare]));
+  const stillToMake = shortfallByOrder(openOrders, spare, varietyNames).get(order.id) ?? [];
+
+  // Every batch with kimchi still in it, oldest first — the leftovers worth
+  // using before anything new is cooked.
+  const shelf = varieties
+    .flatMap((variety) =>
+      batchStockFor(stockBatches, variety.id).map((row) => ({
+        code: row.code,
+        madeOn: row.madeOn,
+        name: variety.name,
+        weightOz: row.remaining,
+      })),
+    )
+    .sort((a, b) => new Date(a.madeOn).getTime() - new Date(b.madeOn).getTime());
+
+  const email = buildOrderEmail(order, {
+    varietyNames,
+    origin,
+    stillToMake: order.status === "PENDING" ? stillToMake : undefined,
+    shelf,
+  });
 
   const math = orderMath(order);
   const bucket = bucketOf(order, math);
