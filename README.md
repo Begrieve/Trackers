@@ -251,31 +251,40 @@ An order page has **Send this order on**, which hands the order to whatever mail
 the phone or laptop uses, already written:
 
 ```
-Subject: Kimchi order — Grace Kim — 5 jars
+Subject: 🥬 Kimchi order — Grace Kim — 5 jars
 
-Order for Grace Kim
+🥬 Order for Grace Kim
+━━━━━━━━━━━━━━━━━━━━
 
-Ordered Nov 28, 2026
-Phone (555) 010-4417
+📅 Ordered Nov 28, 2026
+📞 (555) 010-4417
 
-Jars
-  2 x Napa cabbage kimchi — 32 oz
-  3 x Napa cabbage kimchi — 16 oz
+📦 Jars
+   2 × Napa cabbage kimchi — 32 oz
+   3 × Napa cabbage kimchi — 16 oz
 
-That comes to
-  7 lb of Napa cabbage kimchi
+⚖️ That comes to
+   7 lb of Napa cabbage kimchi
 
-Still to make
-  1 lb of Napa cabbage kimchi
+🍳 Still to make
+   1 lb of Napa cabbage kimchi
 
-Already on the shelf
-  6 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026
+🧊 Already on the shelf
+   6 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026
 
-Money
-  $95.00 to collect on delivery.
+💵 Money
+   $95.00 to collect on delivery.
 
-Open it in the tracker: https://…/orders/…
+━━━━━━━━━━━━━━━━━━━━
+🔗 Open it in the tracker: https://…/orders/…
 ```
+
+A mailto body is plain text — there is nowhere in it to put a colour or a weight of
+type, whatever the mail app. So the liveliness comes from the characters themselves:
+an emoji per section, a rule under the name, and a proper × between a count and a jar.
+The emoji carry meaning rather than decoration — ✅ against money means it is settled,
+💵 means there is some to collect, ❌ means cancelled, and a covered order reads
+*✅ Nothing to make* instead of an empty heading.
 
 The weight is the point. "3 jars" is not an instruction and "32 oz" is not either once
 an order mixes sizes; **7 lb of napa** is something someone can act on.

@@ -108,7 +108,7 @@ export function EmailOrder({
           {showing ? "Hide what it says" : "See what it says"}
         </button>
         {showing ? (
-          <pre className="mt-2 overflow-x-auto rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-fg-muted">
+          <pre className="mt-2 rounded-xl bg-surface-2 p-3 text-xs leading-relaxed break-words whitespace-pre-wrap text-fg-muted">
             {`Subject: ${email.subject}\n\n${email.body}`}
           </pre>
         ) : null}

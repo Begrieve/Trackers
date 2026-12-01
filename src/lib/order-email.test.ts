@@ -41,7 +41,10 @@ test("a line with no kimchi type behind it is left out rather than guessed at", 
 });
 
 test("the subject says who and how many, so it reads in a notification", () => {
-  assert.equal(buildOrderEmail(order(), { varietyNames: names }).subject, "Kimchi order — Grace Kim — 5 jars");
+  assert.equal(
+    buildOrderEmail(order(), { varietyNames: names }).subject,
+    "🥬 Kimchi order — Grace Kim — 5 jars",
+  );
 });
 
 test("one jar is not 1 jars", () => {
@@ -75,14 +78,14 @@ test("a cancelled order says so instead of asking for money", () => {
 test("the due date and phone are included when there is one, and skipped when not", () => {
   const plain = buildOrderEmail(order(), { varietyNames: names }).body;
   assert.ok(!/Wanted by/.test(plain));
-  assert.ok(!/Phone/.test(plain));
+  assert.ok(!/📞/.test(plain));
 
   const full = buildOrderEmail(
     order({ dueAt: new Date(2026, 11, 5), customer: { name: "Grace Kim", phone: "(555) 010-4417" } }),
     { varietyNames: names },
   ).body;
-  assert.match(full, /Wanted by Dec 5, 2026/);
-  assert.match(full, /Phone \(555\) 010-4417/);
+  assert.match(full, /⏰ Wanted by Dec 5, 2026/);
+  assert.match(full, /📞 \(555\) 010-4417/);
 });
 
 test("a link back to the order is added only when the address is known", () => {
@@ -118,10 +121,13 @@ test("weights are listed by kimchi, not by how the number happens to sort", () =
 });
 
 test("the order's own weight is stated whatever its status", () => {
-  assert.match(buildOrderEmail(order(), { varietyNames: names }).body, /\nThat comes to\n  7 lb of Napa cabbage kimchi/);
+  assert.match(
+    buildOrderEmail(order(), { varietyNames: names }).body,
+    /\n⚖️ That comes to\n   7 lb of Napa cabbage kimchi/,
+  );
   assert.match(
     buildOrderEmail(order({ status: "DELIVERED" as const }), { varietyNames: names }).body,
-    /\nThat comes to\n/,
+    /\n⚖️ That comes to\n/,
   );
 });
 
@@ -130,12 +136,12 @@ test("what is still to make is reported, not re-derived from the order", () => {
     varietyNames: names,
     stillToMake: [{ name: "Napa cabbage kimchi", weightOz: 48 }],
   }).body;
-  assert.match(body, /\nStill to make\n  3 lb of Napa cabbage kimchi/);
+  assert.match(body, /\n🍳 Still to make\n   3 lb of Napa cabbage kimchi/);
 });
 
 test("an order already covered says so outright", () => {
   const body = buildOrderEmail(order(), { varietyNames: names, stillToMake: [] }).body;
-  assert.match(body, /\nStill to make\n  Nothing — it is all made already\./);
+  assert.match(body, /\n✅ Nothing to make — it is all on the shelf already!/);
 });
 
 test("nothing is claimed about cooking when it was not worked out", () => {
@@ -149,7 +155,7 @@ test("leftovers are listed with the batch and the day it was made", () => {
       { code: "B-261018-1", madeOn: new Date(2026, 9, 18), name: "Napa cabbage kimchi", weightOz: 64 },
     ],
   }).body;
-  assert.match(body, /\nAlready on the shelf\n  4 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026/);
+  assert.match(body, /\n🧊 Already on the shelf\n   4 lb of Napa cabbage kimchi — B-261018-1, made Oct 18, 2026/);
 });
 
 test("a long tail of part-used batches is summarised rather than listed out", () => {
@@ -172,4 +178,36 @@ test("a delivered order talks about neither cooking nor the shelf", () => {
   }).body;
   assert.ok(!/Still to make/.test(body));
   assert.ok(!/Already on the shelf/.test(body));
+});
+
+test("emoji survive the trip through the mailto link", () => {
+  const email = buildOrderEmail(order(), { varietyNames: names });
+  const href = mailtoHref("her@example.com", email);
+  const parsed = new URL(href);
+
+  assert.equal(parsed.searchParams.get("subject"), email.subject, "subject comes back byte for byte");
+  assert.equal(parsed.searchParams.get("body"), email.body, "so does the body");
+  assert.match(parsed.searchParams.get("subject") ?? "", /^🥬/);
+  // Encoded as UTF-8 percent escapes rather than passed through raw.
+  assert.match(href, /%F0%9F%A5%AC/);
+});
+
+test("the money emoji shows the state before the line is read", () => {
+  const unpaid = buildOrderEmail(order(), { varietyNames: names }).body;
+  assert.match(unpaid, /\n💵 Money\n/);
+
+  const settled = buildOrderEmail(order({ payments: [{ amount: 9500 }] }), { varietyNames: names }).body;
+  assert.match(settled, /\n✅ Money\n/);
+
+  const part = buildOrderEmail(order({ payments: [{ amount: 3000 }] }), { varietyNames: names }).body;
+  assert.match(part, /\n💵 Money\n/);
+
+  const dead = buildOrderEmail(order({ status: "CANCELLED" as const }), { varietyNames: names }).body;
+  assert.match(dead, /\n❌ Money\n/);
+});
+
+test("a count and a jar are separated by a proper multiplication sign", () => {
+  const body = buildOrderEmail(order(), { varietyNames: names }).body;
+  assert.match(body, /   2 × Napa cabbage kimchi — 32 oz/);
+  assert.ok(!/ 2 x /.test(body), "a lowercase x is a letter, not an operator");
 });
