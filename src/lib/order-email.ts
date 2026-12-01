@@ -48,6 +48,14 @@ export type OrderEmailContext = {
 /** Keeps the mail short when there is a long tail of part-used batches. */
 const SHELF_LINES = 6;
 
+/**
+ * A mailto body is plain text — there is nowhere to put a colour or a weight
+ * of type in it. So the liveliness has to come from the characters
+ * themselves: an emoji per section, a rule under the name, and a proper ×
+ * between a count and a jar.
+ */
+const RULE = "━━━━━━━━━━━━━━━━━━━━";
+
 /** Jars of the same kimchi add up to a weight, whatever sizes they came in. */
 export function toMakeLines(
   items: EmailableOrder["items"],
@@ -67,6 +75,13 @@ export function toMakeLines(
     .map((row) => `${formatWeight(row.oz)} of ${row.name}`);
 }
 
+/** The emoji carries the state at a glance, before the line is even read. */
+function moneyEmoji(total: number, paid: number, status: EmailableOrder["status"]): string {
+  if (status === "CANCELLED") return "❌";
+  if (paid === 0) return "💵";
+  return paid - total >= 0 ? "✅" : "💵";
+}
+
 function moneyLine(total: number, paid: number, status: EmailableOrder["status"]): string {
   if (status === "CANCELLED") return "Cancelled.";
   const owed = total - paid;
@@ -84,55 +99,55 @@ export function buildOrderEmail(
   const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
 
-  const subject = `Kimchi order — ${order.customer.name} — ${jars} ${jars === 1 ? "jar" : "jars"}`;
+  const subject = `🥬 Kimchi order — ${order.customer.name} — ${jars} ${jars === 1 ? "jar" : "jars"}`;
 
-  const lines: string[] = [`Order for ${order.customer.name}`, ""];
-  lines.push(`Ordered ${formatDate(order.orderedAt)}`);
-  if (order.dueAt) lines.push(`Wanted by ${formatDate(order.dueAt)}`);
-  if (order.customer.phone) lines.push(`Phone ${order.customer.phone}`);
+  const lines: string[] = [`🥬 Order for ${order.customer.name}`, RULE, ""];
+  lines.push(`📅 Ordered ${formatDate(order.orderedAt)}`);
+  if (order.dueAt) lines.push(`⏰ Wanted by ${formatDate(order.dueAt)}`);
+  if (order.customer.phone) lines.push(`📞 ${order.customer.phone}`);
 
-  lines.push("", "Jars");
+  lines.push("", "📦 Jars");
   for (const item of order.items) {
-    lines.push(`  ${item.quantity} x ${item.name}`);
+    lines.push(`   ${item.quantity} × ${item.name}`);
   }
 
   const weights = toMakeLines(order.items, varietyNames);
   if (weights.length > 0) {
-    lines.push("", "That comes to");
-    for (const line of weights) lines.push(`  ${line}`);
+    lines.push("", "⚖️ That comes to");
+    for (const line of weights) lines.push(`   ${line}`);
   }
 
   // Only on an open order: on a delivered one nothing is owed and the shelf
   // has already moved on.
   if (order.status === "PENDING" && stillToMake) {
-    lines.push("", "Still to make");
     if (stillToMake.length === 0) {
-      lines.push("  Nothing — it is all made already.");
+      lines.push("", "✅ Nothing to make — it is all on the shelf already!");
     } else {
+      lines.push("", "🍳 Still to make");
       for (const row of stillToMake) {
         const name = (row.varietyId && varietyNames[row.varietyId]) || row.name;
-        lines.push(`  ${formatWeight(row.weightOz)} of ${name}`);
+        lines.push(`   ${formatWeight(row.weightOz)} of ${name}`);
       }
     }
   }
 
   if (order.status === "PENDING" && shelf && shelf.length > 0) {
-    lines.push("", "Already on the shelf");
+    lines.push("", "🧊 Already on the shelf");
     for (const row of shelf.slice(0, SHELF_LINES)) {
-      lines.push(`  ${formatWeight(row.weightOz)} of ${row.name} — ${row.code}, made ${formatDate(row.madeOn)}`);
+      lines.push(`   ${formatWeight(row.weightOz)} of ${row.name} — ${row.code}, made ${formatDate(row.madeOn)}`);
     }
     const rest = shelf.length - SHELF_LINES;
-    if (rest > 0) lines.push(`  …and ${rest} more ${rest === 1 ? "batch" : "batches"} with some left`);
+    if (rest > 0) lines.push(`   …and ${rest} more ${rest === 1 ? "batch" : "batches"} with some left`);
   }
 
-  lines.push("", "Money", `  ${moneyLine(total, paid, order.status)}`);
+  lines.push("", `${moneyEmoji(total, paid, order.status)} Money`, `   ${moneyLine(total, paid, order.status)}`);
 
   if (order.notes?.trim()) {
-    lines.push("", "Notes", `  ${order.notes.trim()}`);
+    lines.push("", "📝 Notes", `   ${order.notes.trim()}`);
   }
 
   if (origin) {
-    lines.push("", `Open it in the tracker: ${origin}/orders/${order.id}`);
+    lines.push("", RULE, `🔗 Open it in the tracker: ${origin}/orders/${order.id}`);
   }
 
   return { subject, body: lines.join("\n") };
