@@ -10,13 +10,17 @@ import { readinessOf } from "@/lib/readiness";
 import { getDb } from "@/lib/scope";
 import { ItemBatchPicker, OrderBatchPicker } from "./item-batch";
 import { EditItems, EditPayment } from "./corrections";
+import { EmailOrder } from "@/components/email-order";
+import { buildOrderEmail } from "@/lib/order-email";
+import { readSetting, ORDER_EMAIL_TO } from "@/lib/settings";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const db = await getDb();
   const { id } = await params;
-  const [order, batches, products] = await Promise.all([
+  const [order, batches, products, varieties, emailTo, head] = await Promise.all([
     getOrder(id),
     db.batch.findMany({
       orderBy: [{ madeOn: "desc" }],
@@ -27,8 +31,18 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       orderBy: { name: "asc" },
       select: { id: true, name: true, unitLabel: true, unitPrice: true },
     }),
+    db.variety.findMany({ select: { id: true, name: true } }),
+    readSetting(ORDER_EMAIL_TO),
+    headers(),
   ]);
   if (!order) notFound();
+
+  const varietyNames = Object.fromEntries(varieties.map((v) => [v.id, v.name]));
+  // The address the app is being read on, so the email can link back to the
+  // order. Behind a proxy the forwarded header is the real one.
+  const host = head.get("x-forwarded-host") ?? head.get("host");
+  const origin = host ? `${head.get("x-forwarded-proto") ?? "https"}://${host}` : undefined;
+  const email = buildOrderEmail(order, varietyNames, origin);
 
   const math = orderMath(order);
   const bucket = bucketOf(order, math);
@@ -160,6 +174,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <EditItems orderId={order.id} items={order.items} products={products} />
         </div>
       </section>
+
+      <EmailOrder email={email} defaultTo={emailTo} />
 
       <section className="card p-4">
         <h2 className="mb-3 font-bold text-fg">Payments</h2>

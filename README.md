@@ -245,6 +245,48 @@ about right now:
 
 The page prints cleanly: the header, tab bar, and buttons drop out, leaving the sheet.
 
+## Passing an order on
+
+An order page has **Send this order on**, which hands the order to whatever mail app
+the phone or laptop uses, already written:
+
+```
+Subject: Kimchi order — Grace Kim — 5 jars
+
+Order for Grace Kim
+
+Ordered Nov 28, 2026
+Phone (555) 010-4417
+
+Jars
+  2 x Napa cabbage kimchi — 32 oz
+  3 x Napa cabbage kimchi — 16 oz
+
+To make
+  7 lb of Napa cabbage kimchi
+
+Money
+  $95.00 to collect on delivery.
+
+Open it in the tracker: https://…/orders/…
+```
+
+The weight is the point. "3 jars" is not an instruction and "32 oz" is not either once
+an order mixes sizes; **7 lb of napa** is something someone can act on. An open order
+says *To make*; a delivered one says *That came to*, since by then it is a record
+rather than a request. Money reads as one line, whichever of the three states it is
+in — to collect, part paid, or paid in full — and a cancelled order asks for nothing.
+
+It is a **draft, not a send**. The app composes the mail and your own mail app sends
+it, which means it arrives from your address and a reply comes straight back to you.
+Sending it from the server instead would mean paying a mail service and verifying a
+domain to be allowed to write to anyone but yourself — a lot of apparatus for an email
+you are going to glance at before sending anyway.
+
+The address is remembered after the first time, on the server rather than in the
+browser, so it is the same on the phone and the laptop and for whoever else signs in.
+Clear the box and save to forget it.
+
 ## The demo account
 
 Setting `SEED_DEMO_EMAIL`, `SEED_DEMO_NAME` and `SEED_DEMO_PASSWORD` adds a second

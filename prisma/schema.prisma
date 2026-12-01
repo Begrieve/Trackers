@@ -36,6 +36,15 @@ model Customer {
   @@index([name])
 }
 
+/// Small odds and ends the app remembers between visits, like the address
+/// orders get emailed to. A table rather than an environment variable so it
+/// can be changed from the app, and so the demo keeps its own.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
 model Variety {
   id        String   @id @default(cuid())
   name      String   @unique
