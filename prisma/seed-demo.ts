@@ -263,30 +263,43 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
       data: { name: "GPS tracker — magnetic", description: "Battery, 90-day standby", markupPct: 35 },
     });
 
-    // 10 at US$25, US$40 freight on the lot, TT$150 duty, at 6.80.
-    // That lands at TT$212.20 each, so 30% puts it out at TT$275.86.
-    const wiredBuy = await db.trackerBuy.create({
+    // One supplier order with two devices on it, plus the charges that came
+    // with the order rather than with any one device.
+    //
+    // US$250 of wired + US$200 of magnetic = US$450, then US$45 freight and
+    // US$22.50 tax makes US$517.50, which at 6.80 is TT$3,519, and TT$150 of
+    // duty brings it to TT$3,669. Shared by what each line is worth, that is
+    // TT$203.83 a wired unit and TT$326.13 a magnetic one.
+    const firstOrder = await db.trackerBuy.create({
       data: {
-        trackerId: wired.id,
-        quantity: 10,
-        unitCostUsd: 2500,
-        shippingUsd: 4000,
+        shippingUsd: 4500,
+        taxUsd: 2250,
         dutyTtd: 15000,
         rate: 68000,
         boughtOn: ago(21),
         reference: "INV-4417",
+        lines: {
+          create: [
+            { trackerId: wired.id, quantity: 10, unitCostUsd: 2500 },
+            { trackerId: magnetic.id, quantity: 5, unitCostUsd: 4000 },
+          ],
+        },
       },
     });
+
+    // A second order where the card was charged US$3 more than the parts add
+    // up to — a handling fee nobody itemised. Recorded as what it was.
     await db.trackerBuy.create({
       data: {
-        trackerId: magnetic.id,
-        quantity: 6,
-        unitCostUsd: 3200,
         shippingUsd: 3000,
+        taxUsd: 0,
         dutyTtd: 12000,
+        invoiceTotalUsd: 22500,
         rate: 68500,
         boughtOn: ago(10),
         reference: "INV-4482",
+        notes: "Vendor added a handling fee on the card",
+        lines: { create: [{ trackerId: magnetic.id, quantity: 6, unitCostUsd: 3200 }] },
       },
     });
 
@@ -302,18 +315,18 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
           create: [
             {
               trackerId: wired.id,
-              buyId: wiredBuy.id,
+              buyId: firstOrder.id,
               name: wired.name,
               quantity: 2,
-              unitPriceTtd: 27586,
-              unitCostTtd: 21220,
+              unitPriceTtd: 26498,
+              unitCostTtd: 20383,
             },
           ],
         },
         payments: {
           create: {
             customerId: dae.id,
-            amount: 55172,
+            amount: 52996,
             method: "CASH",
             paidAt: ago(12),
             recordedById: DEMO_USER_ID,
@@ -334,11 +347,11 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
           create: [
             {
               trackerId: wired.id,
-              buyId: wiredBuy.id,
+              buyId: firstOrder.id,
               name: wired.name,
               quantity: 1,
-              unitPriceTtd: 27586,
-              unitCostTtd: 21220,
+              unitPriceTtd: 26498,
+              unitCostTtd: 20383,
             },
           ],
         },
@@ -358,8 +371,8 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
               trackerId: magnetic.id,
               name: magnetic.name,
               quantity: 1,
-              unitPriceTtd: 36916,
-              unitCostTtd: 27345,
+              unitPriceTtd: 37379,
+              unitCostTtd: 27688,
             },
           ],
         },

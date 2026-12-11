@@ -7,7 +7,8 @@ import { getDb } from "@/lib/scope";
 import { requireUser } from "@/auth";
 import { fromDateInputValue, parseMoney } from "@/lib/money";
 import { isPaymentMethod, type PaymentMethodValue } from "@/lib/payment-methods";
-import { landedCost, parseRate, priceWithMarkup } from "@/lib/trackers";
+import { parseRate, priceWithMarkup } from "@/lib/trackers";
+import { latestUnitCost } from "@/lib/tracker-queries";
 import type { ActionState } from "./customers";
 
 function revalidateAll(orderId?: string) {
@@ -81,28 +82,59 @@ export async function toggleTracker(formData: FormData): Promise<void> {
 
 // ── Buying stock in ───────────────────────────────────────────────────────
 
+/**
+ * A supplier order: several devices, plus the charges that belong to the
+ * order rather than to any one of them.
+ */
 export async function recordBuy(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const db = await getDb();
 
-  const trackerId = String(formData.get("trackerId") ?? "").trim();
-  if (!trackerId) return { error: "Pick which tracker this is." };
+  const trackerIds = formData.getAll("lineTrackerId").map(String);
+  const quantities = formData.getAll("lineQuantity").map((q) => Number(String(q) || 0));
+  const unitCosts = formData.getAll("lineUnitCostUsd").map(String);
 
-  const quantity = Number(String(formData.get("quantity") ?? "0"));
-  if (!Number.isInteger(quantity) || quantity <= 0) return { error: "How many did you buy?" };
+  const lines: { trackerId: string; quantity: number; unitCostUsd: number }[] = [];
+  for (const [i, trackerId] of trackerIds.entries()) {
+    const quantity = quantities[i] ?? 0;
+    if (!trackerId || !Number.isInteger(quantity) || quantity <= 0) continue;
 
-  let unitCostUsd: number;
+    let unitCostUsd: number;
+    try {
+      unitCostUsd = parseMoney(unitCosts[i] || "0");
+    } catch {
+      return { error: "Enter each price like 25.00" };
+    }
+    if (unitCostUsd < 0) return { error: "A price cannot be negative." };
+    lines.push({ trackerId, quantity, unitCostUsd });
+  }
+
+  if (lines.length === 0) return { error: "Add at least one device with a quantity." };
+
   let shippingUsd: number;
+  let taxUsd: number;
   let dutyTtd: number;
   try {
-    unitCostUsd = parseMoney(String(formData.get("unitCostUsd") ?? ""));
     shippingUsd = parseMoney(String(formData.get("shippingUsd") ?? "") || "0");
+    taxUsd = parseMoney(String(formData.get("taxUsd") ?? "") || "0");
     dutyTtd = parseMoney(String(formData.get("dutyTtd") ?? "") || "0");
   } catch {
-    return { error: "Enter the amounts like 25.00" };
+    return { error: "Enter the charges like 40.00" };
   }
-  if (unitCostUsd <= 0) return { error: "What did one cost in US dollars?" };
-  if (shippingUsd < 0 || dutyTtd < 0) return { error: "Costs cannot be negative." };
+  if (shippingUsd < 0 || taxUsd < 0 || dutyTtd < 0) return { error: "Costs cannot be negative." };
+
+  // Blank means trust the arithmetic; a figure means that is what was really
+  // charged, and the difference is carried as an adjustment.
+  const invoiceRaw = String(formData.get("invoiceTotalUsd") ?? "").trim();
+  let invoiceTotalUsd: number | null = null;
+  if (invoiceRaw) {
+    try {
+      invoiceTotalUsd = parseMoney(invoiceRaw);
+    } catch {
+      return { error: "Enter the order total like 517.50" };
+    }
+    if (invoiceTotalUsd < 0) return { error: "An order total cannot be negative." };
+  }
 
   let rate: number;
   try {
@@ -111,22 +143,27 @@ export async function recordBuy(_prev: ActionState, formData: FormData): Promise
     return { error: "Enter the rate you got, like 6.80" };
   }
 
+  const units = lines.reduce((sum, l) => sum + l.quantity, 0);
+
   await db.trackerBuy.create({
     data: {
-      trackerId,
-      quantity,
-      unitCostUsd,
       shippingUsd,
+      taxUsd,
       dutyTtd,
+      invoiceTotalUsd,
       rate,
       boughtOn: fromDateInputValue(String(formData.get("boughtOn") ?? "")) ?? new Date(),
       reference: String(formData.get("reference") ?? "").trim() || null,
       notes: String(formData.get("notes") ?? "").trim() || null,
+      lines: { create: lines },
     },
   });
 
   revalidateAll();
-  return { ok: true, message: `${quantity} recorded` };
+  return {
+    ok: true,
+    message: `${units} ${units === 1 ? "device" : "devices"} on ${lines.length} ${lines.length === 1 ? "line" : "lines"}`,
+  };
 }
 
 export async function removeBuy(formData: FormData): Promise<void> {
@@ -188,9 +225,24 @@ export async function createTrackerOrder(
 
   const trackers = await db.tracker.findMany({
     where: { id: { in: lines.map((l) => l.trackerId) } },
-    include: { buys: { orderBy: { boughtOn: "desc" } } },
   });
   const byId = new Map(trackers.map((t) => [t.id, t]));
+
+  // Every supplier order, because what a device cost depends on the order it
+  // came in on — its share of that order's shipping, tax and adjustment.
+  const buys = await db.trackerBuy.findMany({
+    orderBy: { boughtOn: "desc" },
+    select: {
+      id: true,
+      shippingUsd: true,
+      taxUsd: true,
+      dutyTtd: true,
+      invoiceTotalUsd: true,
+      rate: true,
+      boughtOn: true,
+      lines: { select: { id: true, trackerId: true, quantity: true, unitCostUsd: true } },
+    },
+  });
   if (lines.some((l) => !byId.has(l.trackerId))) {
     return { error: "One of those trackers no longer exists." };
   }
@@ -207,10 +259,12 @@ export async function createTrackerOrder(
   for (const line of lines) {
     const tracker = byId.get(line.trackerId)!;
 
-    // The cost comes from the purchase it is being sold out of. A one-off
-    // ordered in for someone has no purchase behind it, so the cost is typed
+    // The cost comes from the supplier order it is being sold out of. A
+    // one-off ordered in for someone has none behind it, so the cost is typed
     // on the line instead — that is the "both happen" case.
-    const buy = line.buyId ? tracker.buys.find((b) => b.id === line.buyId) : tracker.buys[0];
+    const buy = line.buyId
+      ? buys.find((b) => b.id === line.buyId)
+      : buys.find((b) => b.lines.some((l) => l.trackerId === tracker.id));
 
     let unitCostTtd: number;
     if (line.cost.trim()) {
@@ -220,7 +274,11 @@ export async function createTrackerOrder(
         return { error: "Enter the cost like 212.20" };
       }
     } else if (buy) {
-      unitCostTtd = landedCost(buy).unitTtd;
+      const fromBuy = latestUnitCost([buy], tracker.id);
+      if (fromBuy === null) {
+        return { error: `That purchase has no ${tracker.name} on it.` };
+      }
+      unitCostTtd = fromBuy;
     } else {
       return {
         error: `No purchase recorded for ${tracker.name} yet — record one, or type what it cost you.`,

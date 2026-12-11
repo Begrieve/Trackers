@@ -5,16 +5,22 @@ import { useFormStatus } from "react-dom";
 import Link from "next/link";
 
 import { recordBuy } from "@/actions/trackers";
-import { formatTtd, formatUsd, landedCost, priceWithMarkup, RATE_SCALE } from "@/lib/trackers";
+import {
+  formatTtd,
+  formatUsd,
+  priceWithMarkup,
+  purchaseCosts,
+  RATE_SCALE,
+} from "@/lib/trackers";
 import type { ActionState } from "@/actions/customers";
 
 export type BuyableTracker = { id: string; name: string; markupPct: number };
 
-function Submit() {
+function Submit({ lines }: { lines: number }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn-primary w-full sm:w-auto" disabled={pending}>
-      {pending ? "Saving…" : "Record this purchase"}
+    <button type="submit" className="btn-primary w-full sm:w-auto" disabled={pending || lines === 0}>
+      {pending ? "Saving…" : lines === 0 ? "Add a device" : "Record this order"}
     </button>
   );
 }
@@ -30,12 +36,59 @@ function rateOf(value: string) {
   return Number.isFinite(n) && n > 0 ? Math.round(n * RATE_SCALE) : 0;
 }
 
+function MoneyField({
+  label,
+  name,
+  prefix,
+  placeholder,
+  value,
+  onChange,
+  hint,
+  required,
+}: {
+  label: string;
+  name: string;
+  prefix: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="label">{label}</span>
+      <div className="relative min-w-0">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle"
+        >
+          {prefix}
+        </span>
+        <input
+          name={name}
+          inputMode="decimal"
+          required={required}
+          className="field pl-11"
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+      {hint ? <span className="mt-1 block text-xs text-fg-subtle">{hint}</span> : null}
+    </label>
+  );
+}
+
 /**
- * Recording a purchase, with the arithmetic shown as it is typed.
+ * One order placed with the supplier, with the arithmetic shown as it is
+ * typed.
  *
- * The figure that matters is what one unit ends up costing once the freight
- * and the duty are in it — that is what the price is set from, and it is not
- * something anyone should have to work out on paper.
+ * Several devices can be on it, and shipping, tax and duty are charges on the
+ * order rather than on any one of them — so they are shared out across the
+ * lines by what each is worth. The figure that matters is what one unit ends
+ * up costing once all of that is in it, and nobody should have to work that
+ * out on paper.
  */
 export function BuyForm({
   trackers,
@@ -49,39 +102,41 @@ export function BuyForm({
 }) {
   const [state, formAction] = useActionState<ActionState, FormData>(recordBuy, {});
 
-  const [trackerId, setTrackerId] = useState(trackers[0]?.id ?? "");
-  const [quantity, setQuantity] = useState("1");
-  const [unitCost, setUnitCost] = useState("");
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [cost, setCost] = useState<Record<string, string>>({});
   const [shipping, setShipping] = useState("");
+  const [tax, setTax] = useState("");
   const [duty, setDuty] = useState("");
+  const [invoice, setInvoice] = useState("");
   const [rate, setRate] = useState(defaultRate);
 
-  const tracker = trackers.find((t) => t.id === trackerId) ?? trackers[0];
+  const active = useMemo(
+    () => trackers.filter((t) => Math.trunc(Number(qty[t.id]) || 0) > 0),
+    [trackers, qty],
+  );
 
   const sums = useMemo(() => {
-    const qty = Math.max(Math.trunc(Number(quantity) || 0), 0);
     const parsedRate = rateOf(rate);
-    if (qty === 0 || parsedRate === 0) return null;
-
-    const landed = landedCost({
-      quantity: qty,
-      unitCostUsd: cents(unitCost),
+    if (active.length === 0 || parsedRate === 0) return null;
+    return purchaseCosts({
+      lines: active.map((t) => ({
+        key: t.id,
+        quantity: Math.trunc(Number(qty[t.id]) || 0),
+        unitCostUsd: cents(cost[t.id] ?? ""),
+      })),
       shippingUsd: cents(shipping),
+      taxUsd: cents(tax),
       dutyTtd: cents(duty),
+      invoiceTotalUsd: invoice.trim() ? cents(invoice) : null,
       rate: parsedRate,
     });
-    return {
-      ...landed,
-      quantity: qty,
-      price: priceWithMarkup(landed.unitTtd, tracker?.markupPct ?? 30),
-    };
-  }, [quantity, unitCost, shipping, duty, rate, tracker?.markupPct]);
+  }, [active, qty, cost, shipping, tax, duty, invoice, rate]);
 
   if (trackers.length === 0) {
     return (
       <div className="card p-4">
         <p className="text-sm text-fg-muted">
-          Add a tracker first on{" "}
+          Add a device first on{" "}
           <Link href="/trackers" className="font-semibold text-danger underline">
             Trackers
           </Link>
@@ -94,118 +149,87 @@ export function BuyForm({
   return (
     <form action={formAction} className="space-y-4">
       <section className="card space-y-3 p-4">
-        <h2 className="font-bold text-fg">What you bought</h2>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block min-w-0">
-            <span className="label">Which tracker</span>
-            <select
-              name="trackerId"
-              className="field"
-              value={trackerId}
-              onChange={(e) => setTrackerId(e.target.value)}
-            >
-              {trackers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block min-w-0">
-            <span className="label">How many</span>
-            <input
-              name="quantity"
-              type="number"
-              min={1}
-              required
-              className="field"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </label>
-          <label className="block min-w-0">
-            <span className="label">Bought on</span>
-            <input name="boughtOn" type="date" className="field" defaultValue={defaultBoughtOn} />
-          </label>
-          <label className="block min-w-0">
-            <span className="label">Invoice or supplier (optional)</span>
-            <input name="reference" className="field" placeholder="INV-4417" />
-          </label>
+        <div>
+          <h2 className="font-bold text-fg">What was on the order</h2>
+          <p className="mt-0.5 text-sm text-fg-muted">
+            Put a quantity against everything on this one supplier order.
+          </p>
         </div>
+
+        <ul className="divide-y divide-line">
+          {trackers.map((tracker) => {
+            const count = Math.trunc(Number(qty[tracker.id]) || 0);
+            return (
+              <li key={tracker.id} className="space-y-2 py-3">
+                <input type="hidden" name="lineTrackerId" value={tracker.id} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="min-w-0 font-semibold text-fg">{tracker.name}</p>
+                  <input
+                    name="lineQuantity"
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    aria-label={`How many ${tracker.name}`}
+                    className="h-10 w-20 rounded-lg border border-line-strong bg-surface text-center text-sm tabular-nums text-fg"
+                    value={qty[tracker.id] ?? ""}
+                    onChange={(e) => setQty((p) => ({ ...p, [tracker.id]: e.target.value }))}
+                  />
+                </div>
+                {count > 0 ? (
+                  <div className="rounded-xl bg-surface-2 p-3">
+                    <MoneyField
+                      label="Each one, in US dollars"
+                      name="lineUnitCostUsd"
+                      prefix="US$"
+                      placeholder="25.00"
+                      value={cost[tracker.id] ?? ""}
+                      onChange={(v) => setCost((p) => ({ ...p, [tracker.id]: v }))}
+                      hint={`${count} × ${formatUsd(cents(cost[tracker.id] ?? ""))} = ${formatUsd(count * cents(cost[tracker.id] ?? ""))}`}
+                    />
+                  </div>
+                ) : (
+                  <input type="hidden" name="lineUnitCostUsd" value="" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="card space-y-3 p-4">
         <div>
-          <h2 className="font-bold text-fg">What it cost to get here</h2>
+          <h2 className="font-bold text-fg">Charges on the whole order</h2>
           <p className="mt-0.5 text-sm text-fg-muted">
-            Freight and duty belong to the whole purchase, not to one unit — the app spreads them
-            across the lot.
+            These belong to the order, not to one device, so they are shared across the lines by
+            what each is worth.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block min-w-0">
-            <span className="label">Each one, in US dollars</span>
-            <div className="relative min-w-0">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle"
-              >
-                US$
-              </span>
-              <input
-                name="unitCostUsd"
-                inputMode="decimal"
-                required
-                className="field pl-11"
-                placeholder="25.00"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-              />
-            </div>
-          </label>
-
-          <label className="block min-w-0">
-            <span className="label">Shipping for the lot, in US dollars</span>
-            <div className="relative min-w-0">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle"
-              >
-                US$
-              </span>
-              <input
-                name="shippingUsd"
-                inputMode="decimal"
-                className="field pl-11"
-                placeholder="40.00"
-                value={shipping}
-                onChange={(e) => setShipping(e.target.value)}
-              />
-            </div>
-          </label>
-
-          <label className="block min-w-0">
-            <span className="label">Duty and clearance, in TT dollars</span>
-            <div className="relative min-w-0">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle"
-              >
-                TT$
-              </span>
-              <input
-                name="dutyTtd"
-                inputMode="decimal"
-                className="field pl-11"
-                placeholder="150.00"
-                value={duty}
-                onChange={(e) => setDuty(e.target.value)}
-              />
-            </div>
-          </label>
-
+          <MoneyField
+            label="Shipping"
+            name="shippingUsd"
+            prefix="US$"
+            placeholder="45.00"
+            value={shipping}
+            onChange={setShipping}
+          />
+          <MoneyField
+            label="Tax the vendor charged"
+            name="taxUsd"
+            prefix="US$"
+            placeholder="22.50"
+            value={tax}
+            onChange={setTax}
+          />
+          <MoneyField
+            label="Duty and clearance here"
+            name="dutyTtd"
+            prefix="TT$"
+            placeholder="150.00"
+            value={duty}
+            onChange={setDuty}
+          />
           <label className="block min-w-0">
             <span className="label">Rate you got</span>
             <div className="relative min-w-0">
@@ -227,57 +251,113 @@ export function BuyForm({
             </div>
           </label>
         </div>
+
+        <MoneyField
+          label="What the vendor actually charged (optional)"
+          name="invoiceTotalUsd"
+          prefix="US$"
+          placeholder={sums ? (sums.subtotalUsd / 100).toFixed(2) : "517.50"}
+          value={invoice}
+          onChange={setInvoice}
+          hint="Leave this empty unless the invoice disagrees with the figures above. Put the real total in and the difference — a handling fee, a card charge — is carried into the cost instead of going missing."
+        />
       </section>
 
       {sums ? (
         <section className="card space-y-2 p-4">
-          <h2 className="font-bold text-fg">So it works out at</h2>
+          <h2 className="font-bold text-fg">So the order cost</h2>
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-fg-muted">
-                Goods — {sums.quantity} × {formatUsd(cents(unitCost))}
+                Devices — {sums.units} on {sums.lines.length}{" "}
+                {sums.lines.length === 1 ? "line" : "lines"}
               </dt>
               <dd className="tabular-nums text-fg">{formatUsd(sums.goodsUsd)}</dd>
             </div>
-            {cents(shipping) > 0 ? (
+            {sums.shippingUsd > 0 ? (
               <div className="flex justify-between gap-3">
                 <dt className="text-fg-muted">Shipping</dt>
-                <dd className="tabular-nums text-fg">{formatUsd(cents(shipping))}</dd>
+                <dd className="tabular-nums text-fg">{formatUsd(sums.shippingUsd)}</dd>
+              </div>
+            ) : null}
+            {sums.taxUsd > 0 ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-fg-muted">Tax</dt>
+                <dd className="tabular-nums text-fg">{formatUsd(sums.taxUsd)}</dd>
               </div>
             ) : null}
             <div className="flex justify-between gap-3 border-t border-line pt-1.5">
-              <dt className="text-fg-muted">Paid in US dollars</dt>
-              <dd className="font-semibold tabular-nums text-fg">{formatUsd(sums.paidUsd)}</dd>
+              <dt className="text-fg-muted">Comes to</dt>
+              <dd className="tabular-nums text-fg">{formatUsd(sums.subtotalUsd)}</dd>
             </div>
-            {cents(duty) > 0 ? (
+            {sums.adjustmentUsd !== 0 ? (
+              <div className="flex justify-between gap-3">
+                <dt className="font-medium text-warn-fg">
+                  {sums.adjustmentUsd > 0 ? "Extra on the invoice" : "Less than the parts"}
+                </dt>
+                <dd className="font-medium tabular-nums text-warn-fg">
+                  {sums.adjustmentUsd > 0 ? "+" : "−"}
+                  {formatUsd(Math.abs(sums.adjustmentUsd))}
+                </dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="font-semibold text-fg">Paid in US dollars</dt>
+              <dd className="font-semibold tabular-nums text-fg">{formatUsd(sums.invoiceUsd)}</dd>
+            </div>
+            {sums.dutyTtd > 0 ? (
               <div className="flex justify-between gap-3">
                 <dt className="text-fg-muted">Duty and clearance</dt>
-                <dd className="tabular-nums text-fg">{formatTtd(cents(duty))}</dd>
+                <dd className="tabular-nums text-fg">{formatTtd(sums.dutyTtd)}</dd>
               </div>
             ) : null}
             <div className="flex justify-between gap-3 border-t border-line pt-1.5">
               <dt className="font-semibold text-fg">Landed, all in</dt>
-              <dd className="font-bold tabular-nums text-fg">{formatTtd(sums.totalTtd)}</dd>
+              <dd className="text-lg font-bold tabular-nums text-fg">{formatTtd(sums.totalTtd)}</dd>
             </div>
           </dl>
 
-          <div className="mt-2 grid grid-cols-2 gap-3 border-t border-line pt-3">
-            <div>
-              <p className="label">Each one costs</p>
-              <p className="text-xl font-bold tabular-nums text-fg">{formatTtd(sums.unitTtd)}</p>
-            </div>
-            <div>
-              <p className="label">Sell at ({tracker?.markupPct ?? 30}%)</p>
-              <p className="text-xl font-bold tabular-nums text-success">{formatTtd(sums.price)}</p>
-            </div>
+          <div className="mt-2 space-y-2 border-t border-line pt-3">
+            <p className="label">Which makes each one cost</p>
+            {sums.lines.map((line) => {
+              const tracker = trackers.find((t) => t.id === line.key);
+              if (!tracker) return null;
+              return (
+                <div key={line.key} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="min-w-0 text-sm text-fg">
+                    {line.quantity} × {tracker.name}
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums text-fg-muted">
+                    <span className="font-bold text-fg">{formatTtd(line.unitTtd)}</span> each · sell
+                    at{" "}
+                    <span className="font-bold text-success">
+                      {formatTtd(priceWithMarkup(line.unitTtd, tracker.markupPct))}
+                    </span>{" "}
+                    ({tracker.markupPct}%)
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       ) : null}
 
-      <label className="block">
-        <span className="label">Notes (optional)</span>
-        <input name="notes" className="field" placeholder="Held at customs a week" />
-      </label>
+      <section className="card space-y-3 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block min-w-0">
+            <span className="label">Ordered on</span>
+            <input name="boughtOn" type="date" className="field" defaultValue={defaultBoughtOn} />
+          </label>
+          <label className="block min-w-0">
+            <span className="label">Invoice or supplier (optional)</span>
+            <input name="reference" className="field" placeholder="INV-4417" />
+          </label>
+        </div>
+        <label className="block">
+          <span className="label">Notes (optional)</span>
+          <input name="notes" className="field" placeholder="Held at customs a week" />
+        </label>
+      </section>
 
       {state.error ? (
         <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -288,7 +368,7 @@ export function BuyForm({
         <p className="text-sm font-medium text-success">Saved · {state.message}</p>
       ) : null}
 
-      <Submit />
+      <Submit lines={active.length} />
     </form>
   );
 }

@@ -63,6 +63,146 @@ export type BuyCosts = {
   rate: number;
 };
 
+// ── A whole vendor order ──────────────────────────────────────────────────
+
+export type PurchaseLine = {
+  /** Anything that identifies the line to the caller; not read here. */
+  key: string;
+  quantity: number;
+  unitCostUsd: number;
+};
+
+export type PurchaseInput = {
+  lines: PurchaseLine[];
+  /** Freight on the whole order, in US cents. */
+  shippingUsd: number;
+  /** Tax the vendor charged on the whole order, in US cents. */
+  taxUsd: number;
+  /** Paid on this side in TT cents: duty, clearance, courier. */
+  dutyTtd: number;
+  /**
+   * What the vendor actually charged, in US cents, when it differs from the
+   * lines plus shipping plus tax. Null means the arithmetic is trusted as-is.
+   * This is the catch-all for a handling fee or a card charge noticed only on
+   * the statement — rather than leaving it off the books, or fudging a unit
+   * price until the total happens to match.
+   */
+  invoiceTotalUsd: number | null;
+  rate: number;
+};
+
+export type PurchaseLineCost = {
+  key: string;
+  quantity: number;
+  /** US cents of goods on this line. */
+  goodsUsd: number;
+  /** TT cents of the whole landed cost that this line carries. */
+  landedTtd: number;
+  /** TT cents a unit. Zero on a line of nothing. */
+  unitTtd: number;
+};
+
+export type PurchaseCosts = {
+  goodsUsd: number;
+  shippingUsd: number;
+  taxUsd: number;
+  /** Goods plus shipping plus tax, in US cents. */
+  subtotalUsd: number;
+  /** What is actually being paid in US cents: the override, or the subtotal. */
+  invoiceUsd: number;
+  /** Override less subtotal. Positive for a charge missed, negative for a
+   *  discount. Zero when nothing was overridden. */
+  adjustmentUsd: number;
+  dutyTtd: number;
+  /** Everything, landed, in TT cents. */
+  totalTtd: number;
+  units: number;
+  lines: PurchaseLineCost[];
+};
+
+/**
+ * Spread a total across lines in the given proportions without losing or
+ * inventing a cent.
+ *
+ * Each line takes its floor, and the cents left over by rounding go one each
+ * to the lines with the largest remainders. Dividing a total three ways and
+ * quietly ending up a cent short is exactly the kind of thing that makes a
+ * ledger stop agreeing with a bank statement.
+ */
+export function apportion(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (weights.length === 0) return [];
+  if (sum <= 0) {
+    // Nothing to weigh by: split as evenly as the cents allow.
+    const base = Math.floor(total / weights.length);
+    const shares = weights.map(() => base);
+    let left = total - base * weights.length;
+    for (let i = 0; left > 0; i = (i + 1) % weights.length, left--) shares[i] += 1;
+    return shares;
+  }
+
+  const exact = weights.map((w) => (total * w) / sum);
+  const shares = exact.map(Math.floor);
+  let left = total - shares.reduce((a, b) => a + b, 0);
+
+  const order = exact
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+
+  for (let i = 0; left > 0; i = (i + 1) % order.length, left--) {
+    shares[order[i].index] += 1;
+  }
+  return shares;
+}
+
+/**
+ * What a whole vendor order cost, and what that makes each device cost.
+ *
+ * Shipping, tax and duty are charges on the order rather than on any one
+ * device, so they are shared out in proportion to what each line is worth.
+ * A line of US$200 of goods therefore carries more of the freight than a
+ * line of US$20 — which is how an accountant would do it, and keeps a dear
+ * item's margin honest rather than flattering it at a cheap one's expense.
+ */
+export function purchaseCosts(input: PurchaseInput): PurchaseCosts {
+  const lines = input.lines.map((line) => ({
+    key: line.key,
+    quantity: Math.max(Math.trunc(line.quantity), 0),
+    unitCostUsd: Math.max(line.unitCostUsd, 0),
+  }));
+
+  const goodsUsd = lines.reduce((sum, l) => sum + l.quantity * l.unitCostUsd, 0);
+  const subtotalUsd = goodsUsd + input.shippingUsd + input.taxUsd;
+  const invoiceUsd = input.invoiceTotalUsd ?? subtotalUsd;
+  const adjustmentUsd = invoiceUsd - subtotalUsd;
+  const totalTtd = usdToTtd(invoiceUsd, input.rate) + input.dutyTtd;
+
+  // Weighted by what each line is worth; by unit count when the goods are
+  // free, so a sample shipment still carries its freight somewhere.
+  const byValue = lines.map((l) => l.quantity * l.unitCostUsd);
+  const weights = goodsUsd > 0 ? byValue : lines.map((l) => l.quantity);
+  const shares = apportion(totalTtd, weights);
+
+  return {
+    goodsUsd,
+    shippingUsd: input.shippingUsd,
+    taxUsd: input.taxUsd,
+    subtotalUsd,
+    invoiceUsd,
+    adjustmentUsd,
+    dutyTtd: input.dutyTtd,
+    totalTtd,
+    units: lines.reduce((sum, l) => sum + l.quantity, 0),
+    lines: lines.map((line, i) => ({
+      key: line.key,
+      quantity: line.quantity,
+      goodsUsd: line.quantity * line.unitCostUsd,
+      landedTtd: shares[i] ?? 0,
+      unitTtd: line.quantity > 0 ? Math.round((shares[i] ?? 0) / line.quantity) : 0,
+    })),
+  };
+}
+
 export type Landed = {
   /** What the supplier charged for the goods alone, in US cents. */
   goodsUsd: number;
