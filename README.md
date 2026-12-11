@@ -326,29 +326,55 @@ and has batches, while sharing the one list of people — a customer is a custom
 
 ### What a unit actually costs
 
-A purchase records what the supplier charged, what the freight cost, what customs took,
-and the rate you got that day:
+A purchase is **one order placed with the supplier**, with however many devices were on
+it. Shipping, the vendor's tax and the duty paid on this side are charges on the order,
+not on any one device, so they are recorded once and shared across the lines:
 
 ```
-Goods — 10 × US$25.00      US$250.00
-Shipping                    US$40.00
-Paid in US dollars          US$290.00
+Devices — 15 on 2 lines     US$450.00
+Shipping                     US$45.00
+Tax                          US$22.50
+Comes to                    US$517.50
 Duty and clearance          TT$150.00
-Landed, all in            TT$2,122.00
+Landed, all in            TT$3,669.00
 
-Each one costs  TT$212.20       Sell at (30%)  TT$275.86
+Which makes each one cost
+  10 × GPS tracker — wired       TT$203.83 each · sell at TT$264.98 (30%)
+   5 × GPS tracker — magnetic    TT$326.13 each · sell at TT$440.28 (35%)
 ```
 
-Freight and duty belong to the purchase, not to a unit, so they are spread across the lot:
-ten units sharing US$40 of freight carry US$4 each. **The mark-up goes on the landed cost,
-never on the supplier's price** — put 30% on the bare US$25 and a good part of the
-"profit" is only the shipping bill coming back to you.
+They are shared **by what each line is worth**, so a US$200 line carries more of the
+freight than a US$20 one. That is how an accountant would do it, and it keeps a dear
+item's margin honest instead of flattering it at a cheap one's expense. Nothing is lost
+in the rounding either: the cents left over by division go one each to the largest
+remainders, so the lines always add back to the total exactly.
 
-The rate is entered per purchase, because that is the rate you actually got, and a figure
-it multiplies through should not move under old stock later. The last rate you used is
-offered for the next one. Like money, it is stored as an integer — TT cents per US dollar
-times 10,000, so 6.80 is 68000 — for the same reason fractions of a pound are kept out of
-a batch.
+**The mark-up goes on that landed figure, never on the supplier's price.** Put 30% on
+the bare US$25 and a good part of the "profit" is only the shipping bill coming back.
+
+### When the invoice disagrees
+
+Vendors add things — a handling fee, a card charge, something noticed only on the
+statement. Rather than leave it off the books or fudge a unit price until the sum
+happens to match, there is a box for **what the vendor actually charged**. Leave it
+empty and the arithmetic is trusted; put the real total in and the difference is carried
+through as a stated adjustment:
+
+```
+Comes to                    US$316.00
+Extra on the invoice         +US$84.00
+Paid in US dollars          US$400.00
+```
+
+It works downwards too — a total below the parts is a discount, not an error.
+
+### The rate
+
+Entered per purchase, because that is the rate actually paid, and a number that
+multiplies through every figure after it should not move under old stock later. The last
+rate used is offered for the next order. Like money, it is stored as an integer — TT
+cents per US dollar times 10,000, so 6.80 is 68000 — for the same reason fractions of a
+pound are kept out of a batch.
 
 ### Selling
 

@@ -1,5 +1,12 @@
 import { getDb } from "@/lib/scope";
-import { isEarned, landedCost, marginOf, stockLeft, type SoldLine } from "@/lib/trackers";
+import {
+  isEarned,
+  marginOf,
+  priceWithMarkup,
+  purchaseCosts,
+  stockLeft,
+  type SoldLine,
+} from "@/lib/trackers";
 
 /**
  * The tracker side, rolled up.
@@ -9,6 +16,50 @@ import { isEarned, landedCost, marginOf, stockLeft, type SoldLine } from "@/lib/
  * answers the way they could if each totalled things itself.
  */
 
+/** A supplier order as the costing needs it. */
+export type BuyForCosting = {
+  id: string;
+  shippingUsd: number;
+  taxUsd: number;
+  dutyTtd: number;
+  invoiceTotalUsd: number | null;
+  rate: number;
+  boughtOn: Date;
+  lines: { id: string; trackerId: string; quantity: number; unitCostUsd: number }[];
+};
+
+/** What each line of a supplier order works out at, keyed by line id. */
+export function costedLines(buy: BuyForCosting) {
+  return purchaseCosts({
+    lines: buy.lines.map((l) => ({
+      key: l.id,
+      quantity: l.quantity,
+      unitCostUsd: l.unitCostUsd,
+    })),
+    shippingUsd: buy.shippingUsd,
+    taxUsd: buy.taxUsd,
+    dutyTtd: buy.dutyTtd,
+    invoiceTotalUsd: buy.invoiceTotalUsd,
+    rate: buy.rate,
+  });
+}
+
+/**
+ * What one more of a device would cost, from the most recent order that
+ * carried it. Null when it has never been bought.
+ */
+export function latestUnitCost(buys: BuyForCosting[], trackerId: string): number | null {
+  const withIt = buys
+    .filter((b) => b.lines.some((l) => l.trackerId === trackerId))
+    .sort((a, b) => b.boughtOn.getTime() - a.boughtOn.getTime());
+  if (withIt.length === 0) return null;
+
+  const newest = withIt[0];
+  const costs = costedLines(newest);
+  const line = newest.lines.find((l) => l.trackerId === trackerId)!;
+  return costs.lines.find((l) => l.key === line.id)?.unitTtd ?? null;
+}
+
 export type TrackerRow = {
   id: string;
   name: string;
@@ -17,7 +68,7 @@ export type TrackerRow = {
   markupPct: number;
   /** Units in minus units out, cancelled orders ignored. */
   inStock: number;
-  /** Landed cost a unit from the most recent purchase, TT cents. */
+  /** Landed cost a unit from the most recent order carrying it, TT cents. */
   lastUnitCostTtd: number | null;
   /** What that cost plus the mark-up comes to, TT cents. */
   suggestedPriceTtd: number | null;
@@ -26,22 +77,35 @@ export type TrackerRow = {
   buyCount: number;
 };
 
+const BUY_SHAPE = {
+  id: true,
+  shippingUsd: true,
+  taxUsd: true,
+  dutyTtd: true,
+  invoiceTotalUsd: true,
+  rate: true,
+  boughtOn: true,
+  lines: { select: { id: true, trackerId: true, quantity: true, unitCostUsd: true } },
+} as const;
+
 export async function trackerRows(): Promise<TrackerRow[]> {
   const db = await getDb();
 
-  const trackers = await db.tracker.findMany({
-    orderBy: [{ active: "desc" }, { name: "asc" }],
-    include: {
-      buys: { orderBy: { boughtOn: "desc" } },
-      items: { include: { order: { select: { status: true } } } },
-    },
-  });
+  const [trackers, buys] = await Promise.all([
+    db.tracker.findMany({
+      orderBy: [{ active: "desc" }, { name: "asc" }],
+      include: {
+        buyLines: { select: { quantity: true } },
+        items: { include: { order: { select: { status: true } } } },
+      },
+    }),
+    db.trackerBuy.findMany({ select: BUY_SHAPE }),
+  ]);
 
   return trackers.map((tracker) => {
-    const newest = tracker.buys[0];
-    const lastUnitCostTtd = newest ? landedCost(newest).unitTtd : null;
+    const lastUnitCostTtd = latestUnitCost(buys, tracker.id);
     const inStock = stockLeft(
-      tracker.buys,
+      tracker.buyLines,
       tracker.items.map((i) => ({ quantity: i.quantity, status: i.order.status })),
     );
 
@@ -54,13 +118,11 @@ export async function trackerRows(): Promise<TrackerRow[]> {
       inStock,
       lastUnitCostTtd,
       suggestedPriceTtd:
-        lastUnitCostTtd === null
-          ? null
-          : Math.round((lastUnitCostTtd * (100 + tracker.markupPct)) / 100),
+        lastUnitCostTtd === null ? null : priceWithMarkup(lastUnitCostTtd, tracker.markupPct),
       // Only stock actually on the shelf is worth anything; a negative count
       // means more was sold than recorded as bought, which is worth nothing.
       stockValueTtd: lastUnitCostTtd === null ? 0 : Math.max(inStock, 0) * lastUnitCostTtd,
-      buyCount: tracker.buys.length,
+      buyCount: buys.filter((b) => b.lines.some((l) => l.trackerId === tracker.id)).length,
     };
   });
 }
