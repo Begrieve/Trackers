@@ -12,6 +12,7 @@ import {
   parseRate,
   priceWithMarkup,
   purchaseCosts,
+  resaleValue,
   RATE_SCALE,
   stockLeft,
   usdToTtd,
@@ -341,4 +342,42 @@ test("a one-line order matches what the single-lot sum always said", () => {
   assert.equal(now.totalTtd, old.totalTtd);
   assert.equal(now.lines[0].unitTtd, old.unitTtd);
   assert.equal(now.lines[0].unitTtd, 21220);
+});
+
+test("an order's worth, if every device on it sells at its mark-up", () => {
+  // The seeded order: 10 wired at TT$203.83 and 30%, 5 magnetic at
+  // TT$326.13 and 35%.
+  const worth = resaleValue([
+    { quantity: 10, unitCostTtd: 20383, markupPct: 30 },
+    { quantity: 5, unitCostTtd: 32613, markupPct: 35 },
+  ]);
+
+  assert.equal(worth.cost, 20383 * 10 + 32613 * 5, "what the order cost, landed");
+  assert.equal(worth.revenue, 26498 * 10 + 44028 * 5, "each at cost plus its own mark-up");
+  assert.equal(worth.profit, worth.revenue - worth.cost);
+  // 10 × (264.98 − 203.83) = TT$611.50, plus 5 × (440.28 − 326.13) = TT$570.75
+  assert.equal(worth.profit, 118225);
+  assert.equal(worth.marginPct, 24.4);
+});
+
+test("each line keeps its own mark-up rather than one rate for the order", () => {
+  const mixed = resaleValue([
+    { quantity: 1, unitCostTtd: 10000, markupPct: 30 },
+    { quantity: 1, unitCostTtd: 10000, markupPct: 50 },
+  ]);
+  assert.equal(mixed.revenue, 13000 + 15000);
+});
+
+test("a shelf of nothing is worth nothing, with no margin to report", () => {
+  const empty = resaleValue([]);
+  assert.equal(empty.revenue, 0);
+  assert.equal(empty.profit, 0);
+  assert.equal(empty.marginPct, null);
+});
+
+test("a zero mark-up forecasts cost price and no profit", () => {
+  const atCost = resaleValue([{ quantity: 3, unitCostTtd: 5000, markupPct: 0 }]);
+  assert.equal(atCost.revenue, 15000);
+  assert.equal(atCost.profit, 0);
+  assert.equal(atCost.marginPct, 0);
 });
