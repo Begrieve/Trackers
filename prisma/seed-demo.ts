@@ -17,6 +17,11 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
 
   try {
     // Wipe in dependency order; these tables only ever hold demo data.
+    await db.trackerPayment.deleteMany();
+    await db.trackerOrderItem.deleteMany();
+    await db.trackerOrder.deleteMany();
+    await db.trackerBuy.deleteMany();
+    await db.tracker.deleteMany();
     await db.payment.deleteMany();
     await db.orderItem.deleteMany();
     await db.order.deleteMany();
@@ -242,6 +247,122 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         kind: "KEPT",
         note: "Ours for the week",
         wentOutOn: ago(9),
+      },
+    });
+
+    // The other side of the business: trackers bought in US dollars and sold
+    // here in TT dollars. One lot bought in, some of it sold.
+    const wired = await db.tracker.create({
+      data: {
+        name: "GPS tracker — wired",
+        description: "4G, waterproof, hard-wired",
+        markupPct: 30,
+      },
+    });
+    const magnetic = await db.tracker.create({
+      data: { name: "GPS tracker — magnetic", description: "Battery, 90-day standby", markupPct: 35 },
+    });
+
+    // 10 at US$25, US$40 freight on the lot, TT$150 duty, at 6.80.
+    // That lands at TT$212.20 each, so 30% puts it out at TT$275.86.
+    const wiredBuy = await db.trackerBuy.create({
+      data: {
+        trackerId: wired.id,
+        quantity: 10,
+        unitCostUsd: 2500,
+        shippingUsd: 4000,
+        dutyTtd: 15000,
+        rate: 68000,
+        boughtOn: ago(21),
+        reference: "INV-4417",
+      },
+    });
+    await db.trackerBuy.create({
+      data: {
+        trackerId: magnetic.id,
+        quantity: 6,
+        unitCostUsd: 3200,
+        shippingUsd: 3000,
+        dutyTtd: 12000,
+        rate: 68500,
+        boughtOn: ago(10),
+        reference: "INV-4482",
+      },
+    });
+
+    // Sold, delivered and paid: this is the profit the hub counts as earned.
+    await db.trackerOrder.create({
+      data: {
+        customerId: dae.id,
+        createdById: DEMO_USER_ID,
+        status: "DELIVERED",
+        orderedAt: ago(14),
+        deliveredAt: ago(12),
+        items: {
+          create: [
+            {
+              trackerId: wired.id,
+              buyId: wiredBuy.id,
+              name: wired.name,
+              quantity: 2,
+              unitPriceTtd: 27586,
+              unitCostTtd: 21220,
+            },
+          ],
+        },
+        payments: {
+          create: {
+            customerId: dae.id,
+            amount: 55172,
+            method: "CASH",
+            paidAt: ago(12),
+            recordedById: DEMO_USER_ID,
+          },
+        },
+      },
+    });
+
+    // Handed over, still owing — the receivable on the tracker side.
+    await db.trackerOrder.create({
+      data: {
+        customerId: grace.id,
+        createdById: DEMO_USER_ID,
+        status: "DELIVERED",
+        orderedAt: ago(6),
+        deliveredAt: ago(4),
+        items: {
+          create: [
+            {
+              trackerId: wired.id,
+              buyId: wiredBuy.id,
+              name: wired.name,
+              quantity: 1,
+              unitPriceTtd: 27586,
+              unitCostTtd: 21220,
+            },
+          ],
+        },
+      },
+    });
+
+    // Ordered, not yet handed over.
+    await db.trackerOrder.create({
+      data: {
+        customerId: yuki.id,
+        createdById: DEMO_USER_ID,
+        status: "PENDING",
+        orderedAt: ago(2),
+        items: {
+          create: [
+            {
+              trackerId: magnetic.id,
+              name: magnetic.name,
+              quantity: 1,
+              unitPriceTtd: 36916,
+              unitCostTtd: 27345,
+            },
+          ],
+        },
       },
     });
 

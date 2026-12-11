@@ -12,13 +12,17 @@ model User {
   email        String   @unique
   name         String
   passwordHash String
-  /** Signs in to the demo's own tables, never the real ledger. */
+  /**
+   * Signs in to the demo's own tables, never the real ledger.
+   */
   isDemo       Boolean  @default(false)
   createdAt    DateTime @default(now())
 
-  orders   Order[]
-  payments Payment[]
-  batches  Batch[]
+  orders          Order[]
+  payments        Payment[]
+  batches         Batch[]
+  trackerOrders   TrackerOrder[]
+  trackerPayments TrackerPayment[]
 }
 
 model Customer {
@@ -29,9 +33,11 @@ model Customer {
   notes     String?
   createdAt DateTime @default(now())
 
-  orders      Order[]
-  payments    Payment[]
-  allocations BatchAllocation[]
+  orders        Order[]
+  payments      Payment[]
+  allocations   BatchAllocation[]
+  trackerOrders TrackerOrder[]
+  trackerPays   TrackerPayment[]
 
   @@index([name])
 }
@@ -62,15 +68,17 @@ model Variety {
 }
 
 model Product {
-  id        String   @id @default(cuid())
-  name      String
-  varietyId String?
-  /** How much kimchi this jar holds, in ounces. A 16 oz jar holds about 1 lb. */
-  jarWeightOz Int    @default(16)
-  unitLabel String   @default("jar")
-  unitPrice Int
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  name        String
+  varietyId   String?
+  /**
+   * How much kimchi this jar holds, in ounces. A 16 oz jar holds about 1 lb.
+   */
+  jarWeightOz Int      @default(16)
+  unitLabel   String   @default("jar")
+  unitPrice   Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
 
   variety Variety? @relation(fields: [varietyId], references: [id], onDelete: SetNull)
 
@@ -106,16 +114,18 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  productId String
-  batchId   String?
-  name      String
-  quantity  Int
-  unitPrice Int
-  /** Snapshot, like the name and price: what this jar was when it was sold. */
-  varietyId String?
-  jarWeightOz Int   @default(16)
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String
+  batchId     String?
+  name        String
+  quantity    Int
+  unitPrice   Int
+  /**
+   * Snapshot, like the name and price: what this jar was when it was sold.
+   */
+  varietyId   String?
+  jarWeightOz Int     @default(16)
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
@@ -152,17 +162,17 @@ model Payment {
 }
 
 model Batch {
-  id          String   @id @default(cuid())
-  code        String   @unique
+  id          String    @id @default(cuid())
+  code        String    @unique
   label       String
-  madeOn      DateTime @default(now())
+  madeOn      DateTime  @default(now())
   readyOn     DateTime?
   notes       String?
   createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  createdBy  User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
   yields      BatchYield[]
   costs       BatchCost[]
   orderItems  OrderItem[]
@@ -182,7 +192,9 @@ model BatchCost {
   @@index([batchId])
 }
 
-/** Where jars went when nobody bought them. */
+/**
+ * Where jars went when nobody bought them.
+ */
 enum AllocationKind {
   DONATED
   KEPT
@@ -191,23 +203,23 @@ enum AllocationKind {
 }
 
 model BatchAllocation {
-  id        String         @id @default(cuid())
-  batchId   String
-  productId String
-  name      String
-  quantity  Int
-  varietyId String?
-  jarWeightOz Int          @default(16)
-  kind      AllocationKind
-  note      String?
+  id          String         @id @default(cuid())
+  batchId     String
+  productId   String
+  name        String
+  quantity    Int
+  varietyId   String?
+  jarWeightOz Int            @default(16)
+  kind        AllocationKind
+  note        String?
   // Who it went to, when there is someone to name. Optional, because a jar
   // kept for the household or one that spoiled went to nobody.
-  customerId String?
+  customerId  String?
   // The day it actually left, which is not always the day it was recorded.
   // Null means it has not been handed over yet: the jars are spoken for and
   // off the shelf, but they are still here, and the delivery run says so.
-  wentOutOn DateTime?
-  createdAt DateTime       @default(now())
+  wentOutOn   DateTime?
+  createdAt   DateTime       @default(now())
 
   batch    Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
   product  Product   @relation(fields: [productId], references: [id])
@@ -217,17 +229,139 @@ model BatchAllocation {
   @@index([customerId])
 }
 
-/** What a batch made: weight of one kimchi type. Jars are filled from it later. */
+/**
+ * What a batch made: weight of one kimchi type. Jars are filled from it later.
+ */
 model BatchYield {
   id        String @id @default(cuid())
   batchId   String
   varietyId String
   name      String
-  /** Ounces. Stored as a whole number so repeated arithmetic cannot drift. */
+  /**
+   * Ounces. Stored as a whole number so repeated arithmetic cannot drift.
+   */
   weightOz  Int
 
   batch   Batch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
   variety Variety @relation(fields: [varietyId], references: [id])
 
   @@index([batchId])
+}
+
+// ── Trackers ──────────────────────────────────────────────────────────────
+// A second line of the same business: GPS trackers bought from a supplier in
+// US dollars and sold here in TT dollars. Kept apart from the kimchi side,
+// which is weighed, cooked and has batches — a tracker has none of that — but
+// sharing the one list of people, because a customer is a customer.
+
+model Tracker {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  /// Whole percent added to landed cost to price a sale. Adjustable per sale;
+  /// this is what the app suggests.
+  markupPct   Int      @default(30)
+  createdAt   DateTime @default(now())
+
+  buys  TrackerBuy[]
+  items TrackerOrderItem[]
+
+  @@index([name])
+}
+
+/// One purchase from the supplier: what it cost to get these into the country.
+model TrackerBuy {
+  id        String @id @default(cuid())
+  trackerId String
+  quantity  Int
+
+  /// US cents a unit, as the supplier invoiced it.
+  unitCostUsd Int
+  /// US cents of freight on this purchase as a whole, not per unit.
+  shippingUsd Int @default(0)
+  /// TT cents paid on this side: duty, clearance, courier. Nothing to convert.
+  dutyTtd     Int @default(0)
+  /// TT cents to one US dollar, times 10,000 — so 6.80 is stored as 68000.
+  /// An integer for the same reason money is: a rate multiplies through every
+  /// figure that follows it, and a float would drift.
+  rate        Int
+
+  boughtOn  DateTime @default(now())
+  reference String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  tracker Tracker            @relation(fields: [trackerId], references: [id], onDelete: Cascade)
+  items   TrackerOrderItem[]
+
+  @@index([trackerId])
+  @@index([boughtOn])
+}
+
+model TrackerOrder {
+  id          String      @id @default(cuid())
+  customerId  String
+  status      OrderStatus @default(PENDING)
+  orderedAt   DateTime    @default(now())
+  dueAt       DateTime?
+  deliveredAt DateTime?
+  notes       String?
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  customer  Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdBy User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     TrackerOrderItem[]
+  payments  TrackerPayment[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model TrackerOrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  trackerId String
+  /// Which purchase it came out of. Null on a one-off ordered in for someone,
+  /// where the cost is typed straight onto the line instead.
+  buyId     String?
+
+  /// Snapshots, like a jar's: what this was when it was sold.
+  name         String
+  quantity     Int
+  /// TT cents charged a unit.
+  unitPriceTtd Int
+  /// TT cents it cost a unit, landed. Frozen here so a later purchase at a
+  /// different rate can never restate a profit already made.
+  unitCostTtd  Int
+
+  order   TrackerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tracker Tracker      @relation(fields: [trackerId], references: [id])
+  buy     TrackerBuy?  @relation(fields: [buyId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([buyId])
+  @@index([trackerId])
+}
+
+model TrackerPayment {
+  id           String        @id @default(cuid())
+  orderId      String
+  customerId   String
+  /// TT cents.
+  amount       Int
+  method       PaymentMethod @default(CASH)
+  paidAt       DateTime      @default(now())
+  note         String?
+  recordedById String?
+  createdAt    DateTime      @default(now())
+
+  order      TrackerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  recordedBy User?        @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([customerId])
 }
