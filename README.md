@@ -318,6 +318,57 @@ you mail most ends up at the front without arranging anything.
 The list lives on the server rather than in the browser, so it is the same on the phone
 and the laptop and for whoever else signs in.
 
+## Trackers
+
+The other side of the same business: GPS trackers bought from a supplier in **US dollars**
+and sold here in **TT dollars**. Kept apart from the kimchi, which is weighed and cooked
+and has batches, while sharing the one list of people — a customer is a customer.
+
+### What a unit actually costs
+
+A purchase records what the supplier charged, what the freight cost, what customs took,
+and the rate you got that day:
+
+```
+Goods — 10 × US$25.00      US$250.00
+Shipping                    US$40.00
+Paid in US dollars          US$290.00
+Duty and clearance          TT$150.00
+Landed, all in            TT$2,122.00
+
+Each one costs  TT$212.20       Sell at (30%)  TT$275.86
+```
+
+Freight and duty belong to the purchase, not to a unit, so they are spread across the lot:
+ten units sharing US$40 of freight carry US$4 each. **The mark-up goes on the landed cost,
+never on the supplier's price** — put 30% on the bare US$25 and a good part of the
+"profit" is only the shipping bill coming back to you.
+
+The rate is entered per purchase, because that is the rate you actually got, and a figure
+it multiplies through should not move under old stock later. The last rate you used is
+offered for the next one. Like money, it is stored as an integer — TT cents per US dollar
+times 10,000, so 6.80 is 68000 — for the same reason fractions of a pound are kept out of
+a batch.
+
+### Selling
+
+The price starts at landed cost plus the mark-up and can be changed on the spot, because a
+price is a negotiation. Whatever you set, the margin is shown beside it as you type, so
+nobody discounts past cost without seeing it happen.
+
+Mostly you sell from stock. Sometimes you order one in for somebody, and there is no
+purchase behind it — the line asks what that one cost you instead, and says so on the order
+afterwards.
+
+### When profit counts
+
+**Delivered and paid for.** Either on its own is a promise: a tracker handed over unpaid is
+a debt, and cash taken for something still in the box is owed in goods. So the hub splits
+them — *Profit earned* against *Profit pending*, with what you are *Owed* beside them.
+
+Each order line keeps the cost it was sold at, frozen. A later purchase at a worse rate can
+never reach back and restate a profit already made.
+
 ## The demo account
 
 Setting `SEED_DEMO_EMAIL`, `SEED_DEMO_NAME` and `SEED_DEMO_PASSWORD` adds a second

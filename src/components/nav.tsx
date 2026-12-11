@@ -11,6 +11,7 @@ export const NAV = [
   { href: "/batches", label: "Batches", short: "Batches", icon: "🫙" },
   { href: "/reports", label: "Reports", short: "Reports", icon: "📊" },
   { href: "/products", label: "Products", short: "Jars", icon: "🥬" },
+  { href: "/trackers", label: "Trackers", short: "GPS", icon: "📡" },
 ];
 
 /** The dashboard only matches exactly; every other tab matches its section. */

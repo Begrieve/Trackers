@@ -13,17 +13,22 @@ async function upsertUser(
   if (!email || !password) return null;
   const passwordHash = await bcrypt.hash(password, 12);
   const isDemo = options.isDemo ?? false;
-  const user = await prisma.user.upsert({
-    where: { email: email.toLowerCase() },
-    update: { name: name ?? email, passwordHash, isDemo },
-    create: {
-      ...(options.id ? { id: options.id } : {}),
-      email: email.toLowerCase(),
-      name: name ?? email,
-      passwordHash,
-      isDemo,
-    },
-  });
+  const data = { email: email.toLowerCase(), name: name ?? email, passwordHash, isDemo };
+
+  // The demo account carries a fixed id, so it is matched on that rather than
+  // on its address: changing SEED_DEMO_EMAIL should rename the account, not
+  // try to create a second one holding the same id and fail on the way.
+  const user = options.id
+    ? await prisma.user.upsert({
+        where: { id: options.id },
+        update: data,
+        create: { id: options.id, ...data },
+      })
+    : await prisma.user.upsert({
+        where: { email: data.email },
+        update: data,
+        create: data,
+      });
   console.log(`account ready: ${user.email}${isDemo ? " (demo)" : ""}`);
   return user;
 }

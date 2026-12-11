@@ -1,0 +1,128 @@
+import { getDb } from "@/lib/scope";
+import { isEarned, landedCost, marginOf, stockLeft, type SoldLine } from "@/lib/trackers";
+
+/**
+ * The tracker side, rolled up.
+ *
+ * One place that knows how stock, cost and profit are worked out, so the hub,
+ * the purchases page and the order list cannot drift into three different
+ * answers the way they could if each totalled things itself.
+ */
+
+export type TrackerRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+  markupPct: number;
+  /** Units in minus units out, cancelled orders ignored. */
+  inStock: number;
+  /** Landed cost a unit from the most recent purchase, TT cents. */
+  lastUnitCostTtd: number | null;
+  /** What that cost plus the mark-up comes to, TT cents. */
+  suggestedPriceTtd: number | null;
+  /** TT cents tied up in what is still on the shelf. */
+  stockValueTtd: number;
+  buyCount: number;
+};
+
+export async function trackerRows(): Promise<TrackerRow[]> {
+  const db = await getDb();
+
+  const trackers = await db.tracker.findMany({
+    orderBy: [{ active: "desc" }, { name: "asc" }],
+    include: {
+      buys: { orderBy: { boughtOn: "desc" } },
+      items: { include: { order: { select: { status: true } } } },
+    },
+  });
+
+  return trackers.map((tracker) => {
+    const newest = tracker.buys[0];
+    const lastUnitCostTtd = newest ? landedCost(newest).unitTtd : null;
+    const inStock = stockLeft(
+      tracker.buys,
+      tracker.items.map((i) => ({ quantity: i.quantity, status: i.order.status })),
+    );
+
+    return {
+      id: tracker.id,
+      name: tracker.name,
+      description: tracker.description,
+      active: tracker.active,
+      markupPct: tracker.markupPct,
+      inStock,
+      lastUnitCostTtd,
+      suggestedPriceTtd:
+        lastUnitCostTtd === null
+          ? null
+          : Math.round((lastUnitCostTtd * (100 + tracker.markupPct)) / 100),
+      // Only stock actually on the shelf is worth anything; a negative count
+      // means more was sold than recorded as bought, which is worth nothing.
+      stockValueTtd: lastUnitCostTtd === null ? 0 : Math.max(inStock, 0) * lastUnitCostTtd,
+      buyCount: tracker.buys.length,
+    };
+  });
+}
+
+export type TrackerTotals = {
+  /** Profit on orders delivered and paid in full. */
+  earned: number;
+  /** Profit sitting in orders not yet delivered or not yet paid. */
+  pending: number;
+  /** TT cents billed on delivered orders and still not paid. */
+  owed: number;
+  /** TT cents taken on orders not yet handed over. */
+  prepaid: number;
+  stockValue: number;
+  unitsInStock: number;
+};
+
+type OrderLike = {
+  status: string;
+  items: SoldLine[];
+  payments: { amount: number }[];
+};
+
+export function rollUpTrackers(orders: OrderLike[], rows: TrackerRow[]): TrackerTotals {
+  let earned = 0;
+  let pending = 0;
+  let owed = 0;
+  let prepaid = 0;
+
+  for (const order of orders) {
+    if (order.status === "CANCELLED") continue;
+
+    const { profit, revenue } = marginOf(order.items);
+    const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+
+    if (isEarned(order)) {
+      earned += profit;
+    } else {
+      pending += profit;
+      if (order.status === "DELIVERED") owed += Math.max(revenue - paid, 0);
+      else prepaid += Math.min(paid, revenue);
+    }
+  }
+
+  return {
+    earned,
+    pending,
+    owed,
+    prepaid,
+    stockValue: rows.reduce((sum, r) => sum + r.stockValueTtd, 0),
+    unitsInStock: rows.reduce((sum, r) => sum + Math.max(r.inStock, 0), 0),
+  };
+}
+
+export async function trackerOrdersWithTotals() {
+  const db = await getDb();
+  return db.trackerOrder.findMany({
+    orderBy: [{ orderedAt: "desc" }, { createdAt: "desc" }],
+    include: {
+      customer: { select: { id: true, name: true, phone: true } },
+      items: true,
+      payments: { orderBy: { paidAt: "desc" } },
+    },
+  });
+}
