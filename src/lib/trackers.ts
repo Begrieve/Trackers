@@ -269,6 +269,26 @@ export function marginOf(lines: SoldLine[]): Margin {
   };
 }
 
+export type ResaleLine = { quantity: number; unitCostTtd: number; markupPct: number };
+
+/**
+ * What a shelf of devices would bring in if every one of them sold at its
+ * mark-up, and what is in it for you.
+ *
+ * A forecast, not a result: nothing here has been sold. It answers "what is
+ * this order worth to me once it is all gone", which is the question in front
+ * of you when the box arrives and you have to put prices on things.
+ */
+export function resaleValue(lines: ResaleLine[]): Margin {
+  return marginOf(
+    lines.map((line) => ({
+      quantity: line.quantity,
+      unitCostTtd: line.unitCostTtd,
+      unitPriceTtd: priceWithMarkup(line.unitCostTtd, line.markupPct),
+    })),
+  );
+}
+
 /**
  * Profit is counted when the thing has gone out *and* the money has come in.
  *

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/scope";
 import { EmptyState, SectionHeading } from "@/components/ui";
 import { formatDate, toDateInputValue } from "@/lib/money";
-import { formatRate, formatTtd, formatUsd } from "@/lib/trackers";
+import { formatRate, formatTtd, formatUsd, priceWithMarkup, resaleValue } from "@/lib/trackers";
 import { costedLines } from "@/lib/tracker-queries";
 import { removeBuy } from "@/actions/trackers";
 import { BuyForm } from "./buy-form";
@@ -31,10 +31,12 @@ export default async function TrackerBuysPage() {
     }),
   ]);
 
-  const nameOf = new Map(trackers.map((t) => [t.id, t.name]));
-  // Names of devices no longer offered still have to print on an old order.
-  const allNames = new Map(
-    (await db.tracker.findMany({ select: { id: true, name: true } })).map((t) => [t.id, t.name]),
+  // Every device, not just the ones still offered: an old order has to print
+  // its own lines, and the mark-up is what turns a cost into a price.
+  const byId = new Map(
+    (
+      await db.tracker.findMany({ select: { id: true, name: true, markupPct: true } })
+    ).map((t) => [t.id, t]),
   );
 
   // The rate you used last time is almost always the one you want again, so
@@ -70,6 +72,20 @@ export default async function TrackerBuysPage() {
           <div className="card divide-y divide-line">
             {buys.map((buy) => {
               const costs = costedLines(buy);
+              // Costed on the rounded per-unit figure rather than the order
+              // total, because that rounded figure is exactly what a sale
+              // freezes onto its line. It can differ from "landed, all in" by
+              // a couple of cents, and this is the side that matches the books.
+              const worth = resaleValue(
+                costs.lines.map((line) => {
+                  const source = buy.lines.find((l) => l.id === line.key);
+                  return {
+                    quantity: line.quantity,
+                    unitCostTtd: line.unitTtd,
+                    markupPct: source ? (byId.get(source.trackerId)?.markupPct ?? 0) : 0,
+                  };
+                }),
+              );
               const sold = buy.items.reduce((sum, i) => sum + i.quantity, 0);
               const left = costs.units - sold;
 
@@ -114,34 +130,53 @@ export default async function TrackerBuysPage() {
                     </div>
                   </div>
 
-                  <ul className="mt-2 space-y-1 border-t border-line pt-2">
-                    {costs.lines.map((line) => {
-                      const source = buy.lines.find((l) => l.id === line.key);
-                      const name = source
-                        ? (nameOf.get(source.trackerId) ??
-                          allNames.get(source.trackerId) ??
-                          "a device")
-                        : "a device";
-                      return (
-                        <li
-                          key={line.key}
-                          className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
-                        >
-                          <span className="min-w-0 text-fg">
-                            {line.quantity} × {name}
-                            <span className="text-fg-muted">
-                              {" "}
-                              at {formatUsd(source?.unitCostUsd ?? 0)}
+                  <div className="mt-3 rounded-xl bg-surface-2 p-3">
+                    <p className="label">What to sell these for</p>
+                    <ul className="mt-1 space-y-2">
+                      {costs.lines.map((line) => {
+                        const source = buy.lines.find((l) => l.id === line.key);
+                        const tracker = source ? byId.get(source.trackerId) : undefined;
+                        const markupPct = tracker?.markupPct ?? 0;
+                        const price = priceWithMarkup(line.unitTtd, markupPct);
+
+                        return (
+                          <li
+                            key={line.key}
+                            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"
+                          >
+                            <span className="min-w-0 text-sm text-fg">
+                              {line.quantity} × {tracker?.name ?? "a device"}
+                              <span className="text-fg-muted">
+                                {" "}
+                                · {formatUsd(source?.unitCostUsd ?? 0)} from the supplier
+                              </span>
                             </span>
-                          </span>
-                          <span className="shrink-0 tabular-nums text-fg-muted">
-                            <span className="font-semibold text-fg">{formatTtd(line.unitTtd)}</span>{" "}
-                            each landed
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                            <span className="shrink-0 text-sm tabular-nums text-fg-muted">
+                              {formatTtd(line.unitTtd)} landed + {markupPct}% ={" "}
+                              <span className="text-base font-bold text-success">
+                                {formatTtd(price)}
+                              </span>{" "}
+                              each
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-2 text-sm">
+                      <span className="text-fg-muted">If it all sells</span>
+                      <span className="tabular-nums text-fg-muted">
+                        <span className="font-bold text-fg">{formatTtd(worth.revenue)}</span> in,{" "}
+                        <span
+                          className={`font-bold ${worth.profit >= 0 ? "text-success" : "text-danger"}`}
+                        >
+                          {formatTtd(worth.profit)}
+                        </span>{" "}
+                        profit
+                        {worth.marginPct === null ? "" : ` · ${worth.marginPct}% margin`}
+                      </span>
+                    </div>
+                  </div>
 
                   {buy.notes ? (
                     <p className="mt-2 text-xs text-fg-subtle">{buy.notes}</p>

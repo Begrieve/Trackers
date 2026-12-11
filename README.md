@@ -352,6 +352,28 @@ remainders, so the lines always add back to the total exactly.
 **The mark-up goes on that landed figure, never on the supplier's price.** Put 30% on
 the bare US$25 and a good part of the "profit" is only the shipping bill coming back.
 
+### What to sell them for
+
+Every order carries its own price sheet, so when a box arrives you can read the prices
+straight off the order that brought it in:
+
+```
+What to sell these for
+  10 × GPS tracker — wired     · US$25.00 from the supplier
+       TT$203.83 landed + 30% = TT$264.98 each
+   5 × GPS tracker — magnetic  · US$40.00 from the supplier
+       TT$326.13 landed + 35% = TT$440.28 each
+
+  If it all sells   TT$4,851.20 in, TT$1,182.25 profit · 24.4% margin
+```
+
+Each line uses its own device's mark-up, not one rate for the order, and the whole line
+is shown — what the supplier charged, what it landed at, the mark-up, the price — so the
+number at the end is never one you have to take on trust.
+
+*If it all sells* is a forecast, not a result: none of it has been sold. It answers the
+question in front of you when the box arrives.
+
 ### When the invoice disagrees
 
 Vendors add things — a handling fee, a card charge, something noticed only on the
