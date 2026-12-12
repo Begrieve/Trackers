@@ -408,6 +408,34 @@ Mostly you sell from stock. Sometimes you order one in for somebody, and there i
 purchase behind it — the line asks what that one cost you instead, and says so on the order
 afterwards.
 
+### A sheet to hand out
+
+**Product sheet** prints what is on the shelf: a picture, the blurb, the specifications and
+the price for each, then a side-by-side table comparing them on whatever attributes they
+have in common. Out-of-stock devices are left off by default — no sense advertising what
+you cannot hand over — with a link to include them when you are taking orders ahead.
+
+The price on it is the same price the order screen charges, because both come from the
+same mark-up. There is no second place to keep prices up to date, which is how a printed
+price list goes stale.
+
+Specifications are free text, one `Label: value` to a line, rather than a fixed set of
+columns — one device has a replaceable battery, the next is rechargeable, the one after
+has a siren. The comparison table is built from whatever labels turn up, in the order they
+are first met, and a device that says nothing about a row gets an em dash rather than a
+blank: on a spec sheet those are different claims. A line with no label shows as a plain
+bullet and stays out of the table, since a tick against "Waterproof" would be inventing a
+claim the other devices never made.
+
+**Add from the Pebblebee range** fills all of that in from the vendor's own catalogue —
+name, picture, blurb, specifications and their list price — so stocking a device is not an
+afternoon of retyping. Importing again refreshes what they say and leaves your mark-up
+alone. Everything stays editable, and a device you got elsewhere can be typed in by hand.
+
+The pictures are served from Pebblebee's own CDN, so the sheet needs to be online to show
+them, and they remain their pictures: worth being an authorised reseller before handing
+the sheet out.
+
 ### When profit counts
 
 **Delivered and paid for.** Either on its own is a promise: a tracker handed over unpaid is

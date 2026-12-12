@@ -12,7 +12,9 @@ export function DemoBanner() {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <div className="border-b border-info-line bg-info-soft">
+    // no-print: a sheet handed to a customer should not carry a notice
+    // about which database it came out of.
+    <div className="no-print border-b border-info-line bg-info-soft">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
         <p className="min-w-0 flex-1 text-sm text-info-fg">
           <span className="font-bold">Demo</span> — sample data in its own database. Change
