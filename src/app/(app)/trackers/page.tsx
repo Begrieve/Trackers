@@ -81,10 +81,10 @@ export default async function TrackersPage() {
         </Link>
         <Link href="/trackers/sheet" className="card p-4 transition hover:bg-surface-2">
           <p className="font-bold text-fg">
-            <span aria-hidden="true">🖨️</span> Product sheet
+            <span aria-hidden="true">🖨️</span> Print for the table
           </p>
           <p className="mt-0.5 text-sm text-fg-muted">
-            Pictures, features and prices for what is on the shelf, ready to print.
+            Price cards to stand under the products, or the whole range side by side.
           </p>
         </Link>
         <Link href="/trackers/orders" className="card p-4 transition hover:bg-surface-2">
@@ -124,7 +124,12 @@ export default async function TrackersPage() {
                     </p>
                     <p className="mt-0.5 text-sm text-fg-muted">
                       {row.description ? `${row.description} · ` : ""}
-                      {row.inStock} in stock · {row.markupPct}% mark-up
+                      {row.inStock} in stock ·{" "}
+                      {row.priceTtd === null
+                        ? `${row.markupPct}% mark-up`
+                        : row.actualMarkupPct === null
+                          ? "price set"
+                          : `price set · ${row.actualMarkupPct}% on cost`}
                       {row.buyCount === 0 ? " · nothing bought yet" : ""}
                     </p>
                   </div>
@@ -150,6 +155,7 @@ export default async function TrackersPage() {
                         description: row.description,
                         active: row.active,
                         markupPct: row.markupPct,
+                        priceTtd: row.priceTtd,
                         lastUnitCostTtd: row.lastUnitCostTtd,
                         imageUrl: extra.get(row.id)?.imageUrl ?? null,
                         specs: extra.get(row.id)?.specs ?? null,

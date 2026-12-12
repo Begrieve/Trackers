@@ -410,13 +410,18 @@ afterwards.
 
 ### A sheet to hand out
 
-**Product sheet** prints what is on the shelf: a picture, the blurb, the specifications and
+**Price cards** print one card a product — picture, name, the price large, and three lines
+of why — on a dashed edge to cut along and stand under the things on a table. Someone
+walking past reads a price and one reason; the rest is for whoever has stopped and picked
+it up.
+
+**Comparison sheet** is that other half: a picture, the blurb, the full specifications and
 the price for each, then a side-by-side table comparing them on whatever attributes they
 have in common. Out-of-stock devices are left off by default — no sense advertising what
 you cannot hand over — with a link to include them when you are taking orders ahead.
 
-The price on it is the same price the order screen charges, because both come from the
-same mark-up. There is no second place to keep prices up to date, which is how a printed
+Either way the price is the same one the order screen charges, because both read the same
+field. There is no second place to keep prices up to date, which is how a printed
 price list goes stale.
 
 Specifications are free text, one `Label: value` to a line, rather than a fixed set of
@@ -435,6 +440,13 @@ alone. Everything stays editable, and a device you got elsewhere can be typed in
 The pictures are served from Pebblebee's own CDN, so the sheet needs to be online to show
 them, and they remain their pictures: worth being an authorised reseller before handing
 the sheet out.
+
+### Setting a price outright
+
+A mark-up gives you TT$264.98. A shelf wants TT$330. So a device can carry a **price** of
+its own, and where one is set it wins everywhere — the cards, the sheet, the next sale —
+while the mark-up stops deciding anything and starts reporting: *price set · 61.9% on
+cost*. Leave the price empty and it goes back to cost plus the mark-up as before.
 
 ### When profit counts
 

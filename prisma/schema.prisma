@@ -270,8 +270,12 @@ model Tracker {
   /// range twice updates rather than duplicates.
   catalogueId String?  @unique
   /// Whole percent added to landed cost to price a sale. Adjustable per sale;
-  /// this is what the app suggests.
+  /// this is what the app suggests when no price has been set outright.
   markupPct   Int      @default(30)
+  /// A price you have decided on, in TT cents. Beats the mark-up everywhere
+  /// when set: a round TT$330 on the shelf is worth more than a tidy
+  /// percentage, and the mark-up then just reports what that price earns.
+  priceTtd    Int?
   createdAt   DateTime @default(now())
 
   buyLines TrackerBuyLine[]

@@ -51,7 +51,20 @@ export async function saveTracker(_prev: ActionState, formData: FormData): Promi
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
+  // Blank means "go back to the mark-up", which is different from zero.
+  const priceRaw = String(formData.get("priceTtd") ?? "").trim();
+  let priceTtd: number | null = null;
+  if (priceRaw) {
+    try {
+      priceTtd = parseMoney(priceRaw);
+    } catch {
+      return { error: "Enter the price like 330.00" };
+    }
+    if (priceTtd < 0) return { error: "A price cannot be negative." };
+  }
+
   const data = {
+    priceTtd,
     name: parsed.data.name,
     description: parsed.data.description || null,
     imageUrl: parsed.data.imageUrl || null,
@@ -362,7 +375,7 @@ export async function createTrackerOrder(
         return { error: "Enter the price like 275.86" };
       }
     } else {
-      unitPriceTtd = priceWithMarkup(unitCostTtd, tracker.markupPct);
+      unitPriceTtd = tracker.priceTtd ?? priceWithMarkup(unitCostTtd, tracker.markupPct);
     }
     if (unitPriceTtd < 0) return { error: "A price cannot be negative." };
 
