@@ -42,3 +42,6 @@ next-env.d.ts
 
 # keep the example template tracked
 !.env.example
+
+# Printed sheets generated on demand, not source.
+sheets/

@@ -267,6 +267,7 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         vendorUrl: clip.vendorUrl,
         catalogueId: clip.handle,
         markupPct: 30,
+        priceTtd: 33000,
       },
     });
     const magnetic = await db.tracker.create({
@@ -278,6 +279,21 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         vendorUrl: card.vendorUrl,
         catalogueId: card.handle,
         markupPct: 35,
+        priceTtd: 33000,
+      },
+    });
+
+    const halo = PEBBLEBEE.find((p) => p.handle === "halo")!;
+    const safety = await db.tracker.create({
+      data: {
+        name: halo.name,
+        description: halo.blurb,
+        imageUrl: halo.imageUrl,
+        specs: halo.specs,
+        vendorUrl: halo.vendorUrl,
+        catalogueId: halo.handle,
+        markupPct: 30,
+        priceTtd: 36000,
       },
     });
 
@@ -317,7 +333,12 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         boughtOn: ago(10),
         reference: "INV-4482",
         notes: "Vendor added a handling fee on the card",
-        lines: { create: [{ trackerId: magnetic.id, quantity: 6, unitCostUsd: 3200 }] },
+        lines: {
+          create: [
+            { trackerId: magnetic.id, quantity: 6, unitCostUsd: 3200 },
+            { trackerId: safety.id, quantity: 4, unitCostUsd: 3300 },
+          ],
+        },
       },
     });
 

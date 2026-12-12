@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getDb } from "@/lib/scope";
 import { EmptyState } from "@/components/ui";
 import { formatTtd } from "@/lib/trackers";
-import { bulletsOf, compare, parseSpecs } from "@/lib/specs";
+import { bulletsOf, compare, parseSpecs, sizedImage } from "@/lib/specs";
 import { trackerRows } from "@/lib/tracker-queries";
+import { PriceCards } from "./cards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,14 @@ export const dynamic = "force-dynamic";
 export default async function SheetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ all?: string }>;
+  searchParams: Promise<{ all?: string; layout?: string }>;
 }) {
   const db = await getDb();
   const params = await searchParams;
   const showAll = params.all === "1";
+  // Cards are the common errand — something to stand under the products on a
+  // table — so they lead, and the full comparison is a click away.
+  const asCards = params.layout !== "full";
 
   const [rows, trackers] = await Promise.all([
     trackerRows(),
@@ -38,7 +42,12 @@ export default async function SheetPage({
   const shown = rows
     .filter((r) => r.active)
     .filter((r) => showAll || r.inStock > 0)
-    .map((r) => ({ ...r, ...extra.get(r.id) }));
+    .map((r) => ({
+      ...r,
+      imageUrl: extra.get(r.id)?.imageUrl ?? null,
+      specs: extra.get(r.id)?.specs ?? null,
+      vendorUrl: extra.get(r.id)?.vendorUrl ?? null,
+    }));
 
   const table = compare(shown.map((r) => ({ specs: parseSpecs(r.specs) })));
 
@@ -50,18 +59,36 @@ export default async function SheetPage({
             ← Trackers
           </Link>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-fg">
-            <span aria-hidden="true">🖨️</span> Product sheet
+            <span aria-hidden="true">🖨️</span>{" "}
+            {asCards ? "Price cards" : "Comparison sheet"}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-fg-muted">
+            {asCards
+              ? "One card a product, to cut out and stand under them on the table. "
+              : "Everything side by side, for someone who has picked one up and is deciding. "}
             {showAll
               ? "Everything you offer, in stock or not."
               : "What you have on the shelf right now."}{" "}
-            Prices come from your mark-up, so this sheet can never disagree with what you charge.
-            Print it from your browser — the menus and buttons drop out.
+            Print from your browser — the menus and buttons drop out.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={showAll ? "/trackers/sheet" : "/trackers/sheet?all=1"} className="btn-secondary">
+          <Link
+            href={`/trackers/sheet?${new URLSearchParams({
+              ...(showAll ? { all: "1" } : {}),
+              ...(asCards ? { layout: "full" } : {}),
+            })}`}
+            className="btn-secondary"
+          >
+            {asCards ? "Comparison sheet" : "Price cards"}
+          </Link>
+          <Link
+            href={`/trackers/sheet?${new URLSearchParams({
+              ...(showAll ? {} : { all: "1" }),
+              ...(asCards ? {} : { layout: "full" }),
+            })}`}
+            className="btn-secondary"
+          >
             {showAll ? "Only what's in stock" : "Include out of stock"}
           </Link>
         </div>
@@ -87,6 +114,8 @@ export default async function SheetPage({
             </>
           )}
         </EmptyState>
+      ) : asCards ? (
+        <PriceCards products={shown} />
       ) : (
         <>
           <section className="print-block space-y-4">
@@ -102,7 +131,7 @@ export default async function SheetPage({
                     // The vendor's own photograph, from their CDN.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={row.imageUrl}
+                      src={sizedImage(row.imageUrl, 420)!}
                       alt={row.name}
                       className="h-36 w-36 shrink-0 self-center rounded-xl bg-surface-2 object-contain p-2 sm:self-start"
                       loading="lazy"

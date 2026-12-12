@@ -2,6 +2,7 @@ import { getDb } from "@/lib/scope";
 import {
   isEarned,
   marginOf,
+  markupOf,
   priceWithMarkup,
   purchaseCosts,
   stockLeft,
@@ -66,12 +67,20 @@ export type TrackerRow = {
   description: string | null;
   active: boolean;
   markupPct: number;
+  /** A price decided outright, TT cents, or null to go on the mark-up. */
+  priceTtd: number | null;
   /** Units in minus units out, cancelled orders ignored. */
   inStock: number;
   /** Landed cost a unit from the most recent order carrying it, TT cents. */
   lastUnitCostTtd: number | null;
-  /** What that cost plus the mark-up comes to, TT cents. */
+  /**
+   * What to charge, TT cents: the price you set, or cost plus the mark-up
+   * when you have not set one. Null only when neither is known.
+   */
   suggestedPriceTtd: number | null;
+  /** What that price works out at as a mark-up on cost. Null if either is
+   *  missing — there is nothing to measure against. */
+  actualMarkupPct: number | null;
   /** TT cents tied up in what is still on the shelf. */
   stockValueTtd: number;
   buyCount: number;
@@ -115,10 +124,16 @@ export async function trackerRows(): Promise<TrackerRow[]> {
       description: tracker.description,
       active: tracker.active,
       markupPct: tracker.markupPct,
+      priceTtd: tracker.priceTtd,
       inStock,
       lastUnitCostTtd,
       suggestedPriceTtd:
-        lastUnitCostTtd === null ? null : priceWithMarkup(lastUnitCostTtd, tracker.markupPct),
+        tracker.priceTtd ??
+        (lastUnitCostTtd === null ? null : priceWithMarkup(lastUnitCostTtd, tracker.markupPct)),
+      actualMarkupPct:
+        tracker.priceTtd === null || lastUnitCostTtd === null
+          ? null
+          : markupOf(lastUnitCostTtd, tracker.priceTtd),
       // Only stock actually on the shelf is worth anything; a negative count
       // means more was sold than recorded as bought, which is worth nothing.
       stockValueTtd: lastUnitCostTtd === null ? 0 : Math.max(inStock, 0) * lastUnitCostTtd,
