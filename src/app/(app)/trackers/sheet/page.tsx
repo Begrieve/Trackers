@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/scope";
 import { EmptyState } from "@/components/ui";
 import { formatTtd } from "@/lib/trackers";
-import { bulletsOf, compare, parseSpecs } from "@/lib/specs";
+import { bulletsOf, compare, parseSpecs, sizedImage } from "@/lib/specs";
 import { trackerRows } from "@/lib/tracker-queries";
 import { PriceCards } from "./cards";
 
@@ -131,7 +131,7 @@ export default async function SheetPage({
                     // The vendor's own photograph, from their CDN.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={row.imageUrl}
+                      src={sizedImage(row.imageUrl, 420)!}
                       alt={row.name}
                       className="h-36 w-36 shrink-0 self-center rounded-xl bg-surface-2 object-contain p-2 sm:self-start"
                       loading="lazy"

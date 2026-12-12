@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bulletsOf, compare, formatSpecs, parseSpecs } from "./specs";
+import { bulletsOf, compare, formatSpecs, parseSpecs, sizedImage } from "./specs";
 
 test("a spec is a label and a value, split on the first colon", () => {
   assert.deepEqual(parseSpecs("Battery: Rechargeable, up to 12 months"), [
@@ -85,4 +85,27 @@ test("the plain features are available on their own for a bullet list", () => {
 test("comparing nothing is an empty table, not a crash", () => {
   assert.deepEqual(compare([]), []);
   assert.deepEqual(compare([{ specs: [] }]), []);
+});
+
+test("a Shopify photo is asked for at the size it will be shown", () => {
+  assert.equal(
+    sizedImage("https://cdn.shopify.com/s/files/1/x/photo.png?v=123", 600),
+    "https://cdn.shopify.com/s/files/1/x/photo.png?v=123&width=600",
+  );
+  assert.equal(
+    sizedImage("https://cdn.shopify.com/s/files/1/x/photo.png", 600),
+    "https://cdn.shopify.com/s/files/1/x/photo.png?width=600",
+  );
+});
+
+test("a width already asked for is not asked for twice", () => {
+  const once = "https://cdn.shopify.com/s/files/1/x/photo.png?width=300";
+  assert.equal(sizedImage(once, 600), once);
+});
+
+test("anybody else's image is left exactly as it was given", () => {
+  assert.equal(sizedImage("https://example.com/photo.png", 600), "https://example.com/photo.png");
+  assert.equal(sizedImage("https://notcdn.shopify.com.evil.test/x.png", 600), "https://notcdn.shopify.com.evil.test/x.png");
+  assert.equal(sizedImage(null, 600), null);
+  assert.equal(sizedImage("", 600), null);
 });

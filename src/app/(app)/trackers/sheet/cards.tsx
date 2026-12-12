@@ -1,5 +1,5 @@
 import { formatTtd } from "@/lib/trackers";
-import { parseSpecs, type Spec } from "@/lib/specs";
+import { parseSpecs, type Spec, sizedImage } from "@/lib/specs";
 
 export type CardProduct = {
   id: string;
@@ -41,7 +41,7 @@ export function PriceCards({ products }: { products: CardProduct[] }) {
               // The vendor's own photograph, from their CDN.
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={product.imageUrl}
+                src={sizedImage(product.imageUrl, 420)!}
                 alt={product.name}
                 className="h-32 w-32 object-contain"
                 loading="lazy"

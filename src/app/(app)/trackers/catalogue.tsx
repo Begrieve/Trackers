@@ -1,5 +1,7 @@
 "use client";
 
+import { sizedImage } from "@/lib/specs";
+
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -84,7 +86,7 @@ export function Catalogue({ alreadyHave }: { alreadyHave: string[] }) {
                 {/* The vendor's own photograph, from their CDN. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={item.imageUrl}
+                  src={sizedImage(item.imageUrl, 120)!}
                   alt=""
                   className="h-12 w-12 shrink-0 rounded-lg bg-surface-2 object-contain p-1"
                   loading="lazy"

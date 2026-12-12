@@ -74,3 +74,30 @@ export function compare(products: { specs: Spec[] }[]): ComparisonRow[] {
 export function bulletsOf(specs: Spec[]): string[] {
   return specs.filter((s) => !s.label).map((s) => s.value);
 }
+
+/**
+ * Ask an image host for the size actually needed.
+ *
+ * A product photo off a Shopify CDN is 3000px square, which is a 7 MB PDF
+ * and a slow page for something printed two inches wide. Shopify resizes on
+ * request, so the width is asked for rather than downloaded and thrown away.
+ * Anything else is left exactly as given.
+ */
+export function sizedImage(url: string | null | undefined, width: number): string | null {
+  if (!url) return null;
+
+  // Parsed rather than matched: a host has to be the host, not a substring
+  // somewhere in the address, or notcdn.shopify.com.example gets a query
+  // string it never asked for.
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url;
+  }
+  if (parsed.hostname !== "cdn.shopify.com") return url;
+  if (parsed.searchParams.has("width")) return url;
+
+  parsed.searchParams.set("width", String(Math.round(width)));
+  return parsed.toString();
+}
