@@ -14,7 +14,50 @@ export type TrackerFormRow = {
   active: boolean;
   markupPct: number;
   lastUnitCostTtd: number | null;
+  imageUrl: string | null;
+  specs: string | null;
+  vendorUrl: string | null;
 };
+
+/** The parts that only the printed sheet cares about. */
+function SheetFields({ tracker }: { tracker?: TrackerFormRow }) {
+  return (
+    <>
+      <label className="block min-w-0 sm:col-span-2">
+        <span className="label">Picture (web address)</span>
+        <input
+          name="imageUrl"
+          className="field"
+          defaultValue={tracker?.imageUrl ?? ""}
+          placeholder="https://…/photo.png"
+        />
+      </label>
+      <label className="block min-w-0 sm:col-span-2">
+        <span className="label">Specifications</span>
+        <textarea
+          name="specs"
+          rows={6}
+          className="field font-mono text-xs"
+          defaultValue={tracker?.specs ?? ""}
+          placeholder={"Works with: Apple Find My or Google Find Hub\nBattery: Rechargeable, up to 12 months a charge\nWater resistance: IPX6"}
+        />
+        <span className="mt-1 block text-xs text-fg-subtle">
+          One a line, as <strong className="font-semibold">Label: value</strong>. Matching labels
+          line up as rows on the comparison sheet. A line with no label shows as a plain bullet.
+        </span>
+      </label>
+      <label className="block min-w-0 sm:col-span-2">
+        <span className="label">Vendor page (optional)</span>
+        <input
+          name="vendorUrl"
+          className="field"
+          defaultValue={tracker?.vendorUrl ?? ""}
+          placeholder="https://pebblebee.com/products/clip-5"
+        />
+      </label>
+    </>
+  );
+}
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -98,6 +141,7 @@ export function AddTracker() {
           <input name="description" className="field" placeholder="4G, waterproof" />
         </label>
         <MarkupField defaultValue={30} lastUnitCostTtd={null} />
+        <SheetFields />
       </div>
 
       {state.error ? (
@@ -153,6 +197,7 @@ export function EditTracker({ tracker }: { tracker: TrackerFormRow }) {
           defaultValue={tracker.markupPct}
           lastUnitCostTtd={tracker.lastUnitCostTtd}
         />
+        <SheetFields tracker={tracker} />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-fg-muted">

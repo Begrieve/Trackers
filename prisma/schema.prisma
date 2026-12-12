@@ -259,6 +259,16 @@ model Tracker {
   name        String   @unique
   description String?
   active      Boolean  @default(true)
+  /// A picture for the sheet you print and hand out.
+  imageUrl    String?
+  /// Specifications, `Label: value` a line. Free text rather than columns,
+  /// because the next device always has an attribute nobody planned for.
+  specs       String?
+  /// The vendor's own page, so a claim can be checked against its source.
+  vendorUrl   String?
+  /// The vendor's slug where it came from a catalogue, so importing the same
+  /// range twice updates rather than duplicates.
+  catalogueId String?  @unique
   /// Whole percent added to landed cost to price a sale. Adjustable per sale;
   /// this is what the app suggests.
   markupPct   Int      @default(30)

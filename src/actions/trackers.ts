@@ -9,12 +9,14 @@ import { fromDateInputValue, parseMoney } from "@/lib/money";
 import { isPaymentMethod, type PaymentMethodValue } from "@/lib/payment-methods";
 import { parseRate, priceWithMarkup } from "@/lib/trackers";
 import { latestUnitCost } from "@/lib/tracker-queries";
+import { PEBBLEBEE } from "@/lib/pebblebee";
 import type { ActionState } from "./customers";
 
 function revalidateAll(orderId?: string) {
   revalidatePath("/trackers");
   revalidatePath("/trackers/buys");
   revalidatePath("/trackers/orders");
+  revalidatePath("/trackers/sheet");
   if (orderId) revalidatePath(`/trackers/orders/${orderId}`);
   revalidatePath("/customers");
 }
@@ -24,6 +26,9 @@ function revalidateAll(orderId?: string) {
 const trackerSchema = z.object({
   name: z.string().trim().min(1, "Give it a name.").max(120),
   description: z.string().trim().max(400).optional(),
+  imageUrl: z.string().trim().max(2000).optional(),
+  specs: z.string().trim().max(4000).optional(),
+  vendorUrl: z.string().trim().max(2000).optional(),
   markupPct: z.coerce
     .number()
     .int("Use a whole percent, like 30.")
@@ -39,6 +44,9 @@ export async function saveTracker(_prev: ActionState, formData: FormData): Promi
   const parsed = trackerSchema.safeParse({
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? "") || undefined,
+    imageUrl: String(formData.get("imageUrl") ?? "") || undefined,
+    specs: String(formData.get("specs") ?? "") || undefined,
+    vendorUrl: String(formData.get("vendorUrl") ?? "") || undefined,
     markupPct: String(formData.get("markupPct") ?? "30"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -46,6 +54,9 @@ export async function saveTracker(_prev: ActionState, formData: FormData): Promi
   const data = {
     name: parsed.data.name,
     description: parsed.data.description || null,
+    imageUrl: parsed.data.imageUrl || null,
+    specs: parsed.data.specs || null,
+    vendorUrl: parsed.data.vendorUrl || null,
     markupPct: parsed.data.markupPct,
   };
 
@@ -65,6 +76,63 @@ export async function saveTracker(_prev: ActionState, formData: FormData): Promi
 
   revalidateAll();
   return { ok: true, message: `${data.name} saved` };
+}
+
+/**
+ * Add devices from a vendor's range in one go.
+ *
+ * Typing a spec sheet in by hand is how spec sheets end up wrong, so the ones
+ * you stock come straight from the catalogue. Importing the same range twice
+ * refreshes what the vendor says and leaves your own mark-up alone — that
+ * part is your decision, not theirs.
+ */
+export async function importFromCatalogue(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  const db = await getDb();
+
+  const handles = new Set(formData.getAll("handle").map(String).filter(Boolean));
+  if (handles.size === 0) return { error: "Pick at least one to add." };
+
+  let added = 0;
+  let updated = 0;
+
+  for (const item of PEBBLEBEE) {
+    if (!handles.has(item.handle)) continue;
+
+    const existing = await db.tracker.findFirst({
+      where: {
+        OR: [{ catalogueId: item.handle }, { name: { equals: item.name, mode: "insensitive" } }],
+      },
+    });
+
+    const fromVendor = {
+      name: item.name,
+      description: item.blurb,
+      imageUrl: item.imageUrl,
+      specs: item.specs,
+      vendorUrl: item.vendorUrl,
+      catalogueId: item.handle,
+    };
+
+    if (existing) {
+      await db.tracker.update({ where: { id: existing.id }, data: fromVendor });
+      updated += 1;
+    } else {
+      await db.tracker.create({ data: fromVendor });
+      added += 1;
+    }
+  }
+
+  revalidateAll();
+  revalidatePath("/trackers/sheet");
+  const parts = [
+    added > 0 ? `${added} added` : null,
+    updated > 0 ? `${updated} refreshed` : null,
+  ].filter(Boolean);
+  return { ok: true, message: parts.join(", ") || "Nothing to do" };
 }
 
 export async function toggleTracker(formData: FormData): Promise<void> {

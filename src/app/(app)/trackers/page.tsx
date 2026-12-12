@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { EmptyState, SectionHeading, StatCard } from "@/components/ui";
+import { getDb } from "@/lib/scope";
 import { formatTtd } from "@/lib/trackers";
 import { rollUpTrackers, trackerOrdersWithTotals, trackerRows } from "@/lib/tracker-queries";
 import { AddTracker, EditTracker } from "./tracker-forms";
+import { Catalogue } from "./catalogue";
 
 export const dynamic = "force-dynamic";
 
 export default async function TrackersPage() {
-  const [rows, orders] = await Promise.all([trackerRows(), trackerOrdersWithTotals()]);
+  const db = await getDb();
+  const [rows, orders, saved] = await Promise.all([
+    trackerRows(),
+    trackerOrdersWithTotals(),
+    db.tracker.findMany({
+      select: { id: true, imageUrl: true, specs: true, vendorUrl: true, catalogueId: true },
+    }),
+  ]);
+  const extra = new Map(saved.map((t) => [t.id, t]));
   const totals = rollUpTrackers(orders, rows);
 
   const open = orders.filter((o) => o.status === "PENDING").length;
@@ -25,7 +35,12 @@ export default async function TrackersPage() {
             profit is what you actually kept, not what the shipping bill handed back.
           </p>
         </div>
-        <AddTracker />
+        <div className="flex flex-wrap gap-2">
+          <Catalogue
+            alreadyHave={saved.map((t) => t.catalogueId).filter((h): h is string => Boolean(h))}
+          />
+          <AddTracker />
+        </div>
       </div>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -62,6 +77,14 @@ export default async function TrackersPage() {
           </p>
           <p className="mt-0.5 text-sm text-fg-muted">
             What you paid in US dollars, the freight, the duty and the rate you got.
+          </p>
+        </Link>
+        <Link href="/trackers/sheet" className="card p-4 transition hover:bg-surface-2">
+          <p className="font-bold text-fg">
+            <span aria-hidden="true">🖨️</span> Product sheet
+          </p>
+          <p className="mt-0.5 text-sm text-fg-muted">
+            Pictures, features and prices for what is on the shelf, ready to print.
           </p>
         </Link>
         <Link href="/trackers/orders" className="card p-4 transition hover:bg-surface-2">
@@ -128,6 +151,9 @@ export default async function TrackersPage() {
                         active: row.active,
                         markupPct: row.markupPct,
                         lastUnitCostTtd: row.lastUnitCostTtd,
+                        imageUrl: extra.get(row.id)?.imageUrl ?? null,
+                        specs: extra.get(row.id)?.specs ?? null,
+                        vendorUrl: extra.get(row.id)?.vendorUrl ?? null,
                       }}
                     />
                   </div>
