@@ -32,7 +32,6 @@ export default async function NewTrackerOrderPage() {
             id: r.id,
             name: r.name,
             markupPct: r.markupPct,
-            priceTtd: r.priceTtd,
             inStock: r.inStock,
             unitCostTtd: r.lastUnitCostTtd,
           }))}

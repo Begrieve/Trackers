@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { saveTracker } from "@/actions/trackers";
-import { formatTtd, markupOf, priceWithMarkup } from "@/lib/trackers";
+import { formatTtd, priceWithMarkup } from "@/lib/trackers";
 import type { ActionState } from "@/actions/customers";
 
 export type TrackerFormRow = {
@@ -14,51 +14,7 @@ export type TrackerFormRow = {
   active: boolean;
   markupPct: number;
   lastUnitCostTtd: number | null;
-  priceTtd: number | null;
-  imageUrl: string | null;
-  specs: string | null;
-  vendorUrl: string | null;
 };
-
-/** The parts that only the printed sheet cares about. */
-function SheetFields({ tracker }: { tracker?: TrackerFormRow }) {
-  return (
-    <>
-      <label className="block min-w-0 sm:col-span-2">
-        <span className="label">Picture (web address)</span>
-        <input
-          name="imageUrl"
-          className="field"
-          defaultValue={tracker?.imageUrl ?? ""}
-          placeholder="https://…/photo.png"
-        />
-      </label>
-      <label className="block min-w-0 sm:col-span-2">
-        <span className="label">Specifications</span>
-        <textarea
-          name="specs"
-          rows={6}
-          className="field font-mono text-xs"
-          defaultValue={tracker?.specs ?? ""}
-          placeholder={"Works with: Apple Find My or Google Find Hub\nBattery: Rechargeable, up to 12 months a charge\nWater resistance: IPX6"}
-        />
-        <span className="mt-1 block text-xs text-fg-subtle">
-          One a line, as <strong className="font-semibold">Label: value</strong>. Matching labels
-          line up as rows on the comparison sheet. A line with no label shows as a plain bullet.
-        </span>
-      </label>
-      <label className="block min-w-0 sm:col-span-2">
-        <span className="label">Vendor page (optional)</span>
-        <input
-          name="vendorUrl"
-          className="field"
-          defaultValue={tracker?.vendorUrl ?? ""}
-          placeholder="https://pebblebee.com/products/clip-5"
-        />
-      </label>
-    </>
-  );
-}
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -69,96 +25,43 @@ function Submit({ label }: { label: string }) {
   );
 }
 
-/**
- * Price and mark-up together, because they are two answers to one question
- * and only one of them can win.
- *
- * Leave the price empty and the mark-up sets it. Type a price and that is
- * the price — the mark-up stops deciding anything and just reports what the
- * price you chose actually earns you.
- */
-function PriceFields({
-  markup,
-  priceTtd,
+/** Shows what the mark-up actually means in money, as it is typed. */
+function MarkupField({
+  defaultValue,
   lastUnitCostTtd,
 }: {
-  markup: number;
-  priceTtd: number | null;
+  defaultValue: number;
   lastUnitCostTtd: number | null;
 }) {
-  const [pct, setPct] = useState(String(markup));
-  const [price, setPrice] = useState(priceTtd === null ? "" : (priceTtd / 100).toFixed(2));
-
-  const parsedPct = Number(pct);
-  const pctUsable = Number.isFinite(parsedPct) && parsedPct >= 0;
-  const typed = price.trim();
-  const parsedPrice = Number(typed.replace(/[$,\s]/g, ""));
-  const priceUsable = typed !== "" && Number.isFinite(parsedPrice) && parsedPrice >= 0;
-  const priceCents = priceUsable ? Math.round(parsedPrice * 100) : null;
-
-  const fromMarkup =
-    lastUnitCostTtd !== null && pctUsable
-      ? priceWithMarkup(lastUnitCostTtd, Math.round(parsedPct))
-      : null;
-  const earns =
-    lastUnitCostTtd !== null && priceCents !== null ? markupOf(lastUnitCostTtd, priceCents) : null;
+  const [pct, setPct] = useState(String(defaultValue));
+  const parsed = Number(pct);
+  const usable = Number.isFinite(parsed) && parsed >= 0;
 
   return (
-    <>
-      <label className="block min-w-0">
-        <span className="label">Price (optional)</span>
-        <div className="relative min-w-0">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-fg-subtle"
-          >
-            TT$
-          </span>
-          <input
-            name="priceTtd"
-            inputMode="decimal"
-            className="field pl-11"
-            placeholder={fromMarkup === null ? "330.00" : (fromMarkup / 100).toFixed(2)}
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-          />
-        </div>
-        <span className="mt-1 block text-xs text-fg-subtle">
-          {priceUsable
-            ? earns === null
-              ? "This is what you charge. Nothing bought in yet to measure it against."
-              : `This is what you charge — ${earns}% on what one costs you.`
-            : "Leave empty and the mark-up below sets the price."}
+    <label className="block min-w-0">
+      <span className="label">Mark-up</span>
+      <div className="relative min-w-0">
+        <input
+          name="markupPct"
+          inputMode="numeric"
+          required
+          className="field pr-8"
+          value={pct}
+          onChange={(e) => setPct(e.target.value)}
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-subtle"
+        >
+          %
         </span>
-      </label>
-
-      <label className="block min-w-0">
-        <span className="label">Mark-up</span>
-        <div className="relative min-w-0">
-          <input
-            name="markupPct"
-            inputMode="numeric"
-            required
-            className="field pr-8"
-            value={pct}
-            onChange={(e) => setPct(e.target.value)}
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-subtle"
-          >
-            %
-          </span>
-        </div>
-        <span className="mt-1 block text-xs text-fg-subtle">
-          {priceUsable
-            ? "Not used while a price is set above."
-            : fromMarkup === null
-              ? "Added to what a unit costs you, landed."
-              : `Last cost ${formatTtd(lastUnitCostTtd!)} → sell at ${formatTtd(fromMarkup)}`}
-        </span>
-      </label>
-    </>
+      </div>
+      <span className="mt-1 block text-xs text-fg-subtle">
+        {lastUnitCostTtd !== null && usable
+          ? `Last cost ${formatTtd(lastUnitCostTtd)} → sell at ${formatTtd(priceWithMarkup(lastUnitCostTtd, Math.round(parsed)))}`
+          : "Added to what a unit costs you, landed. You can still change the price on any sale."}
+      </span>
+    </label>
   );
 }
 
@@ -194,8 +97,7 @@ export function AddTracker() {
           <span className="label">Notes (optional)</span>
           <input name="description" className="field" placeholder="4G, waterproof" />
         </label>
-        <PriceFields markup={30} priceTtd={null} lastUnitCostTtd={null} />
-        <SheetFields />
+        <MarkupField defaultValue={30} lastUnitCostTtd={null} />
       </div>
 
       {state.error ? (
@@ -247,12 +149,10 @@ export function EditTracker({ tracker }: { tracker: TrackerFormRow }) {
           <span className="label">Notes (optional)</span>
           <input name="description" className="field" defaultValue={tracker.description ?? ""} />
         </label>
-        <PriceFields
-          markup={tracker.markupPct}
-          priceTtd={tracker.priceTtd}
+        <MarkupField
+          defaultValue={tracker.markupPct}
           lastUnitCostTtd={tracker.lastUnitCostTtd}
         />
-        <SheetFields tracker={tracker} />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-fg-muted">
