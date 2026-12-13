@@ -13,9 +13,6 @@ export type SellableTracker = {
   id: string;
   name: string;
   markupPct: number;
-  /** A price decided outright. Beats the mark-up, exactly as the server
-   *  does it — the box must show the figure that will actually be saved. */
-  priceTtd: number | null;
   inStock: number;
   /** Landed cost a unit from the newest purchase, TT cents. Null if none. */
   unitCostTtd: number | null;
@@ -79,7 +76,6 @@ export function TrackerOrderForm({
 
   const priceFor = (t: SellableTracker, line: Line | undefined) => {
     if (line?.price.trim()) return cents(line.price);
-    if (t.priceTtd !== null) return t.priceTtd;
     const cost = line?.cost.trim() ? cents(line.cost) : t.unitCostTtd;
     return cost === null ? 0 : priceWithMarkup(cost, t.markupPct);
   };
@@ -218,7 +214,7 @@ export function TrackerOrderForm({
                         name="unitPriceTtd"
                         inputMode="decimal"
                         className="field"
-                        placeholder={(price / 100).toFixed(2)}
+                        placeholder={cost > 0 ? (priceWithMarkup(cost, tracker.markupPct) / 100).toFixed(2) : "0.00"}
                         value={line?.price ?? ""}
                         onChange={(e) => set(tracker.id, { price: e.target.value })}
                       />

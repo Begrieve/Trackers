@@ -1,23 +1,13 @@
 import Link from "next/link";
 import { EmptyState, SectionHeading, StatCard } from "@/components/ui";
-import { getDb } from "@/lib/scope";
 import { formatTtd } from "@/lib/trackers";
 import { rollUpTrackers, trackerOrdersWithTotals, trackerRows } from "@/lib/tracker-queries";
 import { AddTracker, EditTracker } from "./tracker-forms";
-import { Catalogue } from "./catalogue";
 
 export const dynamic = "force-dynamic";
 
 export default async function TrackersPage() {
-  const db = await getDb();
-  const [rows, orders, saved] = await Promise.all([
-    trackerRows(),
-    trackerOrdersWithTotals(),
-    db.tracker.findMany({
-      select: { id: true, imageUrl: true, specs: true, vendorUrl: true, catalogueId: true },
-    }),
-  ]);
-  const extra = new Map(saved.map((t) => [t.id, t]));
+  const [rows, orders] = await Promise.all([trackerRows(), trackerOrdersWithTotals()]);
   const totals = rollUpTrackers(orders, rows);
 
   const open = orders.filter((o) => o.status === "PENDING").length;
@@ -35,12 +25,7 @@ export default async function TrackersPage() {
             profit is what you actually kept, not what the shipping bill handed back.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Catalogue
-            alreadyHave={saved.map((t) => t.catalogueId).filter((h): h is string => Boolean(h))}
-          />
-          <AddTracker />
-        </div>
+        <AddTracker />
       </div>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -77,14 +62,6 @@ export default async function TrackersPage() {
           </p>
           <p className="mt-0.5 text-sm text-fg-muted">
             What you paid in US dollars, the freight, the duty and the rate you got.
-          </p>
-        </Link>
-        <Link href="/trackers/sheet" className="card p-4 transition hover:bg-surface-2">
-          <p className="font-bold text-fg">
-            <span aria-hidden="true">🖨️</span> Print for the table
-          </p>
-          <p className="mt-0.5 text-sm text-fg-muted">
-            Price cards to stand under the products, or the whole range side by side.
           </p>
         </Link>
         <Link href="/trackers/orders" className="card p-4 transition hover:bg-surface-2">
@@ -124,12 +101,7 @@ export default async function TrackersPage() {
                     </p>
                     <p className="mt-0.5 text-sm text-fg-muted">
                       {row.description ? `${row.description} · ` : ""}
-                      {row.inStock} in stock ·{" "}
-                      {row.priceTtd === null
-                        ? `${row.markupPct}% mark-up`
-                        : row.actualMarkupPct === null
-                          ? "price set"
-                          : `price set · ${row.actualMarkupPct}% on cost`}
+                      {row.inStock} in stock · {row.markupPct}% mark-up
                       {row.buyCount === 0 ? " · nothing bought yet" : ""}
                     </p>
                   </div>
@@ -155,11 +127,7 @@ export default async function TrackersPage() {
                         description: row.description,
                         active: row.active,
                         markupPct: row.markupPct,
-                        priceTtd: row.priceTtd,
                         lastUnitCostTtd: row.lastUnitCostTtd,
-                        imageUrl: extra.get(row.id)?.imageUrl ?? null,
-                        specs: extra.get(row.id)?.specs ?? null,
-                        vendorUrl: extra.get(row.id)?.vendorUrl ?? null,
                       }}
                     />
                   </div>

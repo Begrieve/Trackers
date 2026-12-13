@@ -1,7 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { DEMO_USER_ID } from "../src/lib/demo";
-import { PEBBLEBEE } from "../src/lib/pebblebee";
 
 /**
  * Fills the demo's own tables with a believable ledger: a few people, orders
@@ -253,48 +252,15 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
 
     // The other side of the business: trackers bought in US dollars and sold
     // here in TT dollars. One lot bought in, some of it sold.
-    // Two from the vendor's own range, so the printed sheet has real
-    // pictures and specifications behind it rather than placeholders.
-    const clip = PEBBLEBEE.find((p) => p.handle === "clip-5")!;
-    const card = PEBBLEBEE.find((p) => p.handle === "card-5")!;
-
     const wired = await db.tracker.create({
       data: {
-        name: clip.name,
-        description: clip.blurb,
-        imageUrl: clip.imageUrl,
-        specs: clip.specs,
-        vendorUrl: clip.vendorUrl,
-        catalogueId: clip.handle,
+        name: "GPS tracker — wired",
+        description: "4G, waterproof, hard-wired",
         markupPct: 30,
-        priceTtd: 33000,
       },
     });
     const magnetic = await db.tracker.create({
-      data: {
-        name: card.name,
-        description: card.blurb,
-        imageUrl: card.imageUrl,
-        specs: card.specs,
-        vendorUrl: card.vendorUrl,
-        catalogueId: card.handle,
-        markupPct: 35,
-        priceTtd: 33000,
-      },
-    });
-
-    const halo = PEBBLEBEE.find((p) => p.handle === "halo")!;
-    const safety = await db.tracker.create({
-      data: {
-        name: halo.name,
-        description: halo.blurb,
-        imageUrl: halo.imageUrl,
-        specs: halo.specs,
-        vendorUrl: halo.vendorUrl,
-        catalogueId: halo.handle,
-        markupPct: 30,
-        priceTtd: 36000,
-      },
+      data: { name: "GPS tracker — magnetic", description: "Battery, 90-day standby", markupPct: 35 },
     });
 
     // One supplier order with two devices on it, plus the charges that came
@@ -333,12 +299,7 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
         boughtOn: ago(10),
         reference: "INV-4482",
         notes: "Vendor added a handling fee on the card",
-        lines: {
-          create: [
-            { trackerId: magnetic.id, quantity: 6, unitCostUsd: 3200 },
-            { trackerId: safety.id, quantity: 4, unitCostUsd: 3300 },
-          ],
-        },
+        lines: { create: [{ trackerId: magnetic.id, quantity: 6, unitCostUsd: 3200 }] },
       },
     });
 

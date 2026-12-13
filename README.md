@@ -408,46 +408,6 @@ Mostly you sell from stock. Sometimes you order one in for somebody, and there i
 purchase behind it — the line asks what that one cost you instead, and says so on the order
 afterwards.
 
-### A sheet to hand out
-
-**Price cards** print one card a product — picture, name, the price large, and three lines
-of why — on a dashed edge to cut along and stand under the things on a table. Someone
-walking past reads a price and one reason; the rest is for whoever has stopped and picked
-it up.
-
-**Comparison sheet** is that other half: a picture, the blurb, the full specifications and
-the price for each, then a side-by-side table comparing them on whatever attributes they
-have in common. Out-of-stock devices are left off by default — no sense advertising what
-you cannot hand over — with a link to include them when you are taking orders ahead.
-
-Either way the price is the same one the order screen charges, because both read the same
-field. There is no second place to keep prices up to date, which is how a printed
-price list goes stale.
-
-Specifications are free text, one `Label: value` to a line, rather than a fixed set of
-columns — one device has a replaceable battery, the next is rechargeable, the one after
-has a siren. The comparison table is built from whatever labels turn up, in the order they
-are first met, and a device that says nothing about a row gets an em dash rather than a
-blank: on a spec sheet those are different claims. A line with no label shows as a plain
-bullet and stays out of the table, since a tick against "Waterproof" would be inventing a
-claim the other devices never made.
-
-**Add from the Pebblebee range** fills all of that in from the vendor's own catalogue —
-name, picture, blurb, specifications and their list price — so stocking a device is not an
-afternoon of retyping. Importing again refreshes what they say and leaves your mark-up
-alone. Everything stays editable, and a device you got elsewhere can be typed in by hand.
-
-The pictures are served from Pebblebee's own CDN, so the sheet needs to be online to show
-them, and they remain their pictures: worth being an authorised reseller before handing
-the sheet out.
-
-### Setting a price outright
-
-A mark-up gives you TT$264.98. A shelf wants TT$330. So a device can carry a **price** of
-its own, and where one is set it wins everywhere — the cards, the sheet, the next sale —
-while the mark-up stops deciding anything and starts reporting: *price set · 61.9% on
-cost*. Leave the price empty and it goes back to cost plus the mark-up as before.
-
 ### When profit counts
 
 **Delivered and paid for.** Either on its own is a promise: a tracker handed over unpaid is
