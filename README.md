@@ -323,8 +323,10 @@ and the laptop and for whoever else signs in.
 Kimchi is cooked and weighed, trackers are imported and resold, art is painted to order.
 Different work, one set of books: **the dashboard is the business**, not any one of them.
 
-The top of it is what each area has earned and what that comes to together, then one block
-an area with what it is owed and what is still to go out. Each area keeps its own detail on
+The top of it is what each area has earned and what that comes to together, each figure
+beside the **money collected** that it came out of — TT$220 kept reads differently against
+TT$250 taken than against TT$5,000. Then one block an area with what it is owed and what is
+still to go out. Each area keeps its own detail on
 its own page — a dashboard that tried to show everything would end up showing the kimchi,
 because that is where most of the rows are.
 

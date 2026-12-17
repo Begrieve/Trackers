@@ -44,9 +44,10 @@ export default async function DashboardPage() {
               {formatMoney(total.earned)}
             </p>
             <p className="mt-1 text-sm text-fg-muted">
-              Handed over and paid for. A further{" "}
-              <span className="font-semibold text-fg">{formatMoney(total.pending)}</span> is
-              promised but not yet both.
+              Out of <span className="font-semibold text-fg">{formatMoney(total.collected)}</span>{" "}
+              collected. A further{" "}
+              <span className="font-semibold text-fg">{formatMoney(total.pending)}</span> of profit
+              is promised but not yet both handed over and paid.
             </p>
           </div>
 
@@ -70,7 +71,8 @@ export default async function DashboardPage() {
                     {formatMoney(area.totals.earned)}
                   </p>
                   <p className="mt-0.5 text-xs text-fg-muted">
-                    {pct === null ? "earned so far" : `${pct}% of what you've earned`}
+                    kept out of {formatMoney(area.totals.collected)} collected
+                    {pct === null ? "" : ` · ${pct}% of your profit`}
                   </p>
                 </Link>
               );
@@ -80,6 +82,12 @@ export default async function DashboardPage() {
       </section>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          label="Collected"
+          value={formatMoney(total.collected)}
+          hint="Money in, across all three"
+          tone="emerald"
+        />
         <StatCard
           label="Owed to you"
           value={formatMoney(total.owed)}
@@ -98,11 +106,6 @@ export default async function DashboardPage() {
           hint="Open orders across all three"
           tone="amber"
         />
-        <StatCard
-          label="Profit pending"
-          value={formatMoney(total.pending)}
-          hint="Once it is all delivered and paid"
-        />
       </section>
 
       <section className="space-y-3">
@@ -120,6 +123,12 @@ export default async function DashboardPage() {
               </div>
 
               <dl className="mt-3 flex-1 space-y-1.5 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-fg-muted">Collected</dt>
+                  <dd className="font-semibold tabular-nums text-fg">
+                    {formatMoney(area.totals.collected)}
+                  </dd>
+                </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-fg-muted">Earned</dt>
                   <dd

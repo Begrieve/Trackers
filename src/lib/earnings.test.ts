@@ -59,7 +59,7 @@ test("a cancelled order counts for nothing in any column", () => {
   const totals = totalsFor([
     { status: "CANCELLED", items: [sold(5, 10000, 4000)], payments: [{ amount: 50000 }] },
   ]);
-  assert.deepEqual(totals, { earned: 0, pending: 0, owed: 0, prepaid: 0 });
+  assert.deepEqual(totals, { collected: 0, earned: 0, pending: 0, owed: 0, prepaid: 0 });
 });
 
 test("an overpayment is owed nothing, not owed a negative", () => {
@@ -78,18 +78,56 @@ test("prepaid never counts more than the order is worth", () => {
 });
 
 test("areas add up column by column", () => {
-  const a = { earned: 100, pending: 20, owed: 5, prepaid: 1 };
-  const b = { earned: 200, pending: 30, owed: 7, prepaid: 2 };
-  const c = { earned: 300, pending: 40, owed: 9, prepaid: 3 };
-  assert.deepEqual(addAreas([a, b, c]), { earned: 600, pending: 90, owed: 21, prepaid: 6 });
+  const a = { collected: 1000, earned: 100, pending: 20, owed: 5, prepaid: 1 };
+  const b = { collected: 2000, earned: 200, pending: 30, owed: 7, prepaid: 2 };
+  const c = { collected: 3000, earned: 300, pending: 40, owed: 9, prepaid: 3 };
+  assert.deepEqual(addAreas([a, b, c]), {
+    collected: 6000,
+    earned: 600,
+    pending: 90,
+    owed: 21,
+    prepaid: 6,
+  });
 });
 
 test("no areas at all adds up to nothing, rather than nothing at all", () => {
-  assert.deepEqual(addAreas([]), { earned: 0, pending: 0, owed: 0, prepaid: 0 });
+  assert.deepEqual(addAreas([]), { collected: 0, earned: 0, pending: 0, owed: 0, prepaid: 0 });
 });
 
 test("a loss-making area drags the total down rather than being ignored", () => {
-  const good = { earned: 1000, pending: 0, owed: 0, prepaid: 0 };
-  const bad = { earned: -400, pending: 0, owed: 0, prepaid: 0 };
+  const good = { collected: 0, earned: 1000, pending: 0, owed: 0, prepaid: 0 };
+  const bad = { collected: 0, earned: -400, pending: 0, owed: 0, prepaid: 0 };
   assert.equal(addAreas([good, bad]).earned, 600);
+});
+
+test("collected is every payment taken, whatever stage the order is at", () => {
+  const totals = totalsFor([
+    // finished: TT$100 taken
+    { status: "DELIVERED", items: [sold(1, 10000, 4000)], payments: [{ amount: 10000 }] },
+    // handed over, half paid: TT$50 taken
+    { status: "DELIVERED", items: [sold(1, 10000, 4000)], payments: [{ amount: 5000 }] },
+    // not made yet, deposit down: TT$30 taken
+    { status: "PENDING", items: [sold(1, 10000, 4000)], payments: [{ amount: 3000 }] },
+  ]);
+  assert.equal(totals.collected, 18000, "all of it is money in hand");
+  assert.equal(totals.earned, 6000, "only the finished one has been earned");
+});
+
+test("money taken on a cancelled order is not counted as collected", () => {
+  const totals = totalsFor([
+    { status: "CANCELLED", items: [sold(1, 10000, 4000)], payments: [{ amount: 10000 }] },
+  ]);
+  assert.equal(totals.collected, 0, "the same way the kimchi ledger skips them");
+});
+
+test("collected counts an overpayment in full, because the money did arrive", () => {
+  const totals = totalsFor([
+    { status: "DELIVERED", items: [sold(1, 10000, 4000)], payments: [{ amount: 12000 }] },
+  ]);
+  assert.equal(totals.collected, 12000);
+  assert.equal(totals.prepaid, 0, "but it is not owed back as product");
+});
+
+test("an area with nothing in it has collected nothing", () => {
+  assert.equal(totalsFor([]).collected, 0);
 });
