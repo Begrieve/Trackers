@@ -17,6 +17,11 @@
 
 export const RATE_SCALE = 10_000;
 
+// What an order is worth, and when it counts, is the same question in every
+// area of the business, so it lives in one place and is passed through here.
+export { marginOf, isEarned, type SoldLine, type Margin } from "./earnings";
+import { marginOf, type Margin } from "./earnings";
+
 /** 6.80 becomes 68000. Throws rather than guess at something unreadable. */
 export function parseRate(input: string): number {
   const text = input.trim().replace(/,/g, "");
@@ -42,13 +47,9 @@ export function formatUsd(cents: number): string {
   return `US$${amount}`;
 }
 
-export function formatTtd(cents: number): string {
-  const amount = (cents / 100).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `TT$${amount}`;
-}
+// TT dollars are the whole business's money rather than the trackers' own,
+// so the one formatter lives with the rest of the money handling.
+export { formatMoney as formatTtd } from "./money";
 
 /** US cents to TT cents at the given rate. */
 export function usdToTtd(usdCents: number, rate: number): number {
@@ -245,30 +246,6 @@ export function markupOf(unitCostTtd: number, unitPriceTtd: number): number | nu
   return Math.round(((unitPriceTtd - unitCostTtd) / unitCostTtd) * 1000) / 10;
 }
 
-export type SoldLine = { quantity: number; unitPriceTtd: number; unitCostTtd: number };
-
-export type Margin = {
-  /** TT cents billed. */
-  revenue: number;
-  /** TT cents those units cost, landed. */
-  cost: number;
-  profit: number;
-  /** Profit as a share of revenue, to one decimal. Null when nothing sold. */
-  marginPct: number | null;
-};
-
-export function marginOf(lines: SoldLine[]): Margin {
-  const revenue = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceTtd, 0);
-  const cost = lines.reduce((sum, l) => sum + l.quantity * l.unitCostTtd, 0);
-  const profit = revenue - cost;
-  return {
-    revenue,
-    cost,
-    profit,
-    marginPct: revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : null,
-  };
-}
-
 export type ResaleLine = { quantity: number; unitCostTtd: number; markupPct: number };
 
 /**
@@ -287,24 +264,6 @@ export function resaleValue(lines: ResaleLine[]): Margin {
       unitPriceTtd: priceWithMarkup(line.unitCostTtd, line.markupPct),
     })),
   );
-}
-
-/**
- * Profit is counted when the thing has gone out *and* the money has come in.
- *
- * Either one alone is a promise: a tracker handed over unpaid is a debt, and
- * cash taken for something still in the box is owed in goods. Only when both
- * have happened has anything actually been earned.
- */
-export function isEarned(order: {
-  status: string;
-  items: SoldLine[];
-  payments: { amount: number }[];
-}): boolean {
-  if (order.status !== "DELIVERED") return false;
-  const billed = order.items.reduce((sum, l) => sum + l.quantity * l.unitPriceTtd, 0);
-  const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
-  return billed > 0 && paid >= billed;
 }
 
 /** Units bought, less units sold on orders that were not cancelled. */

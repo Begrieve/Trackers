@@ -23,6 +23,8 @@ model User {
   batches         Batch[]
   trackerOrders   TrackerOrder[]
   trackerPayments TrackerPayment[]
+  artOrders       ArtOrder[]
+  artPayments     ArtPayment[]
 }
 
 model Customer {
@@ -38,6 +40,8 @@ model Customer {
   allocations   BatchAllocation[]
   trackerOrders TrackerOrder[]
   trackerPays   TrackerPayment[]
+  artOrders     ArtOrder[]
+  artPays       ArtPayment[]
 
   @@index([name])
 }
@@ -381,6 +385,99 @@ model TrackerPayment {
   order      TrackerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
   recordedBy User?        @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([customerId])
+}
+
+// ── Art ───────────────────────────────────────────────────────────────────
+// The third area of the same business: custom painted work. Nothing here is
+// stock. Every piece is painted to order, so the price is settled piece by
+// piece, and often the client brings the thing to be painted on, which means
+// there is no material to pay for at all.
+
+model ArtPiece {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  /// What she usually asks, in TT cents. A starting point only: the price is
+  /// settled on each piece.
+  usualPriceTtd     Int?
+  /// What the blank usually costs, in TT cents. Zero when the client brings
+  /// their own.
+  usualMaterialsTtd Int?
+  createdAt   DateTime @default(now())
+
+  items ArtOrderItem[]
+
+  @@index([name])
+}
+
+model ArtOrder {
+  id          String      @id @default(cuid())
+  customerId  String
+  status      OrderStatus @default(PENDING)
+  orderedAt   DateTime    @default(now())
+  dueAt       DateTime?
+  deliveredAt DateTime?
+  notes       String?
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     ArtOrderItem[]
+  payments  ArtPayment[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model ArtOrderItem {
+  id      String @id @default(cuid())
+  orderId String
+  pieceId String
+
+  /// Snapshot of what kind of piece it was.
+  name     String
+  /// What this one actually is — "Blue bottle with hibiscus, for Ann".
+  /// Every piece is different, so the description is the piece.
+  detail   String?
+  quantity Int    @default(1)
+
+  /// TT cents charged a piece, settled on this piece rather than a list.
+  unitPriceTtd Int
+  /// TT cents the blank and paint cost a piece.
+  materialsTtd Int @default(0)
+  /// The client brought the thing to be painted on, so there was nothing to
+  /// buy. Kept apart from a cost of zero: one is a fact about the job, the
+  /// other could just be a figure nobody filled in.
+  clientSupplied Boolean @default(false)
+
+  order ArtOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  piece ArtPiece @relation(fields: [pieceId], references: [id])
+
+  @@index([orderId])
+  @@index([pieceId])
+}
+
+model ArtPayment {
+  id           String        @id @default(cuid())
+  orderId      String
+  customerId   String
+  /// TT cents.
+  amount       Int
+  method       PaymentMethod @default(CASH)
+  paidAt       DateTime      @default(now())
+  note         String?
+  recordedById String?
+  createdAt    DateTime      @default(now())
+
+  order      ArtOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  recordedBy User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([customerId])
