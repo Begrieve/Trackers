@@ -17,6 +17,10 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
 
   try {
     // Wipe in dependency order; these tables only ever hold demo data.
+    await db.artPayment.deleteMany();
+    await db.artOrderItem.deleteMany();
+    await db.artOrder.deleteMany();
+    await db.artPiece.deleteMany();
     await db.trackerPayment.deleteMany();
     await db.trackerOrderItem.deleteMany();
     await db.trackerOrder.deleteMany();
@@ -375,6 +379,101 @@ export async function seedDemo(demoUrl: string, password: string, name = "Demo")
               unitCostTtd: 27688,
             },
           ],
+        },
+      },
+    });
+
+    // The third area: painted to order. Nothing is stock, every price is
+    // settled on the piece, and one of these the client brought themselves.
+    const bottle = await db.artPiece.create({
+      data: {
+        name: "Painted bottle",
+        description: "Wine bottles, acrylic and varnish",
+        usualPriceTtd: 25000,
+        usualMaterialsTtd: 3000,
+      },
+    });
+    const bag = await db.artPiece.create({
+      data: {
+        name: "Painted bag",
+        description: "Canvas totes",
+        usualPriceTtd: 18000,
+        usualMaterialsTtd: 4500,
+      },
+    });
+    await db.artPiece.create({
+      data: {
+        name: "Painted stone",
+        description: "River stones, sealed for outdoors",
+        usualPriceTtd: 8000,
+        usualMaterialsTtd: 0,
+      },
+    });
+
+    // Finished and paid for: TT$250 for a bottle that cost TT$30.
+    await db.artOrder.create({
+      data: {
+        customerId: mina.id,
+        createdById: DEMO_USER_ID,
+        status: "DELIVERED",
+        orderedAt: ago(20),
+        deliveredAt: ago(13),
+        items: {
+          create: [
+            {
+              pieceId: bottle.id,
+              name: bottle.name,
+              detail: "Blue bottle with hibiscus",
+              quantity: 1,
+              unitPriceTtd: 25000,
+              materialsTtd: 3000,
+            },
+          ],
+        },
+        payments: {
+          create: {
+            customerId: mina.id,
+            amount: 25000,
+            method: "CASH",
+            paidAt: ago(13),
+            recordedById: DEMO_USER_ID,
+          },
+        },
+      },
+    });
+
+    // The client brought her own bag, so there was nothing to buy: the whole
+    // TT$180 is profit.
+    await db.artOrder.create({
+      data: {
+        customerId: grace.id,
+        createdById: DEMO_USER_ID,
+        status: "PENDING",
+        orderedAt: ago(5),
+        dueAt: ago(-9),
+        notes: "She dropped the bag off herself",
+        items: {
+          create: [
+            {
+              pieceId: bag.id,
+              name: bag.name,
+              detail: "Her own tote, initials and sunflowers",
+              quantity: 1,
+              unitPriceTtd: 18000,
+              materialsTtd: 0,
+              clientSupplied: true,
+            },
+          ],
+        },
+        payments: {
+          create: {
+            customerId: grace.id,
+            amount: 9000,
+            method: "BANK_TRANSFER",
+            paidAt: ago(5),
+            note: "Half up front",
+            recordedById: DEMO_USER_ID,
+          },
         },
       },
     });

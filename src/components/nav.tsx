@@ -3,15 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+/**
+ * One tab an area of the business, plus the two things all three share.
+ *
+ * Kimchi used to have four tabs of its own — orders, the run, batches, jars.
+ * Three areas could not fit that way: nine tabs on a phone leaves forty
+ * pixels each and the labels clip. Those four now sit at the top of the
+ * Kimchi page, one tap further in, which is the right trade for a tab bar
+ * that reads.
+ */
 export const NAV = [
   { href: "/", label: "Dashboard", short: "Home", icon: "🏠" },
-  { href: "/orders", label: "Orders", short: "Orders", icon: "🧾" },
-  { href: "/deliveries", label: "Deliveries", short: "Run", icon: "🛵" },
-  { href: "/customers", label: "People", short: "People", icon: "🧑‍🤝‍🧑" },
-  { href: "/batches", label: "Batches", short: "Batches", icon: "🫙" },
-  { href: "/reports", label: "Reports", short: "Reports", icon: "📊" },
-  { href: "/products", label: "Products", short: "Jars", icon: "🥬" },
+  { href: "/kimchi", label: "Kimchi", short: "Kimchi", icon: "🥬" },
   { href: "/trackers", label: "Trackers", short: "GPS", icon: "📡" },
+  { href: "/art", label: "Art", short: "Art", icon: "🎨" },
+  { href: "/customers", label: "People", short: "People", icon: "🧑‍🤝‍🧑" },
+  { href: "/reports", label: "Reports", short: "Reports", icon: "📊" },
 ];
 
 /** The dashboard only matches exactly; every other tab matches its section. */

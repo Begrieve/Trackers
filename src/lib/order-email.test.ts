@@ -60,12 +60,12 @@ test("an unpaid order says what to collect at the door", () => {
 
 test("a prepaid order says to collect nothing", () => {
   const paid = order({ payments: [{ amount: 9500 }] });
-  assert.match(buildOrderEmail(paid, { varietyNames: names }).body, /Paid in full — \$95\.00\. Nothing to collect\./);
+  assert.match(buildOrderEmail(paid, { varietyNames: names }).body, /Paid in full — TT\$95\.00\. Nothing to collect\./);
 });
 
 test("a part-paid order shows both halves, so neither is a surprise", () => {
   const part = order({ payments: [{ amount: 3000 }] });
-  assert.match(part.payments.length ? buildOrderEmail(part, { varietyNames: names }).body : "", /\$30\.00 of \$95\.00 paid — \$65\.00 still to collect\./);
+  assert.match(part.payments.length ? buildOrderEmail(part, { varietyNames: names }).body : "", /TT\$30\.00 of TT\$95\.00 paid — TT\$65\.00 still to collect\./);
 });
 
 test("a cancelled order says so instead of asking for money", () => {

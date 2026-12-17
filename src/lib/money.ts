@@ -1,8 +1,16 @@
+/**
+ * Money, in Trinidad and Tobago dollars.
+ *
+ * One currency across the whole business, so the three areas can be added
+ * together honestly. The only US dollars anywhere are what a tracker supplier
+ * invoices, and those have their own formatter and never meet these.
+ */
 export function formatMoney(cents: number): string {
-  return (cents / 100).toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
+  const amount = (cents / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
+  return `TT$${amount}`;
 }
 
 /** Parses user input like "12", "12.50", "$1,250.00" into integer cents. */

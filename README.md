@@ -318,6 +318,41 @@ you mail most ends up at the front without arranging anything.
 The list lives on the server rather than in the browser, so it is the same on the phone
 and the laptop and for whoever else signs in.
 
+## One business, three areas
+
+Kimchi is cooked and weighed, trackers are imported and resold, art is painted to order.
+Different work, one set of books: **the dashboard is the business**, not any one of them.
+
+The top of it is what each area has earned and what that comes to together, then one block
+an area with what it is owed and what is still to go out. Each area keeps its own detail on
+its own page — a dashboard that tried to show everything would end up showing the kimchi,
+because that is where most of the rows are.
+
+Profit means the same thing in all three: **handed over and paid for**. Either alone is a
+promise. The arithmetic lives in one place, so the dashboard cannot disagree with the
+section it is summarising.
+
+Everything is in **TT dollars**. The only US dollars anywhere are what a tracker supplier
+invoices, and they have their own formatter and never meet the rest.
+
+The tab bar is one tab an area — Kimchi, Trackers, Art — plus People and Reports. Orders,
+the delivery run, batches and jars sit at the top of the Kimchi page: nine tabs on a phone
+leaves forty pixels each and the labels clip, so those four are one tap further in.
+
+## Art
+
+Her side: painted bottles, bags, stones — whatever she takes orders for.
+
+Nothing here is stock and nothing has a fixed price. Every piece is painted to order, so
+the **price is settled on the piece** and the usual price only fills the box in. The line
+is where the piece lives — *"Blue bottle with hibiscus, for Ann"* — because no two are the
+same.
+
+Often the client brings the thing to be painted on, so there is nothing to buy at all.
+That is a tick of its own rather than a materials cost of zero: one says there was nothing
+to buy, the other could just as easily be a figure nobody got round to filling in. Tick it
+and the materials box greys out, the cost is nothing, and the whole price is profit.
+
 ## Trackers
 
 The other side of the same business: GPS trackers bought from a supplier in **US dollars**
