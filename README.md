@@ -1,8 +1,10 @@
-# Kimchi Ledger
+# Pyle & Co
 
-A private, password-protected tracker for a home kimchi distribution: who ordered,
-who paid, who still owes you, who prepaid and is owed product, and how much cash
-you should have in hand once everything is delivered.
+A private, password-protected set of books for a small family business with three
+areas of income — kimchi cooked to order, GPS trackers imported and resold, and
+custom painted art. Who ordered, who paid, who still owes you, who prepaid and is
+owed goods, and how much cash you should have in hand once everything is
+delivered.
 
 Built to be used from a phone. Two accounts (you and your wife) share one ledger.
 

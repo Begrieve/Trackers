@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   const to = toDateInputValue(range.to);
 
   const rows: (string | number)[][] = [
-    ["Kimchi Ledger report"],
+    ["Pyle & Co — kimchi report"],
     ["From", from],
     ["To", to],
     [],

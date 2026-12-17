@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kimchi Ledger",
-  description: "Private tracker for kimchi orders, deliveries, and money owed.",
+  title: "Pyle & Co",
+  description: "Private books for kimchi, trackers and art — orders, deliveries and money owed.",
   robots: { index: false, follow: false },
 };
 

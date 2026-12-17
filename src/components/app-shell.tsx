@@ -3,6 +3,7 @@ import { signOut } from "@/auth";
 import { ThemeToggle } from "./theme-toggle";
 import { BottomNav, TopNav } from "./nav";
 import { DemoBanner } from "./demo-banner";
+import { BrandMark, BRAND_NAME } from "./brand";
 
 export function AppShell({
   user,
@@ -17,10 +18,8 @@ export function AppShell({
       <header className="sticky top-0 z-20 border-b border-line bg-surface/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-bold text-fg">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-brand-hover text-base shadow-sm">
-              🥬
-            </span>
-            <span className="sr-only">Kimchi Ledger</span>
+            <BrandMark />
+            <span className="sr-only">{BRAND_NAME}</span>
           </Link>
 
           <TopNav />
