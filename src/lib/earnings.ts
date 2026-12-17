@@ -57,6 +57,14 @@ export function isEarned(order: {
 }
 
 export type AreaTotals = {
+  /**
+   * Money actually received, whatever stage the order is at. Cash in hand,
+   * which is the figure that gives a profit its sense of scale: TT$220 earned
+   * reads differently against TT$250 taken than against TT$5,000.
+   *
+   * Cancelled orders are skipped, the same way the kimchi ledger skips them.
+   */
+  collected: number;
   /** Profit on orders delivered and paid in full. */
   earned: number;
   /** Profit sitting in orders not delivered, or not paid. */
@@ -78,6 +86,7 @@ type OrderLike = {
  * is owed in each direction.
  */
 export function totalsFor(orders: OrderLike[]): AreaTotals {
+  let collected = 0;
   let earned = 0;
   let pending = 0;
   let owed = 0;
@@ -88,6 +97,7 @@ export function totalsFor(orders: OrderLike[]): AreaTotals {
 
     const { profit, revenue } = marginOf(order.items);
     const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+    collected += paid;
 
     if (isEarned(order)) {
       earned += profit;
@@ -98,18 +108,19 @@ export function totalsFor(orders: OrderLike[]): AreaTotals {
     }
   }
 
-  return { earned, pending, owed, prepaid };
+  return { collected, earned, pending, owed, prepaid };
 }
 
 /** Several areas added up. The same shape, so it renders the same way. */
 export function addAreas(areas: AreaTotals[]): AreaTotals {
   return areas.reduce<AreaTotals>(
     (sum, a) => ({
+      collected: sum.collected + a.collected,
       earned: sum.earned + a.earned,
       pending: sum.pending + a.pending,
       owed: sum.owed + a.owed,
       prepaid: sum.prepaid + a.prepaid,
     }),
-    { earned: 0, pending: 0, owed: 0, prepaid: 0 },
+    { collected: 0, earned: 0, pending: 0, owed: 0, prepaid: 0 },
   );
 }
