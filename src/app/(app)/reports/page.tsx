@@ -104,7 +104,15 @@ export default async function ReportsPage({
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Orders" value={String(report.orderCount)} hint="Placed in this period" />
         <StatCard label="Jars ordered" value={String(report.jars)} hint="Across those orders" />
-        <StatCard label="Billed" value={formatMoney(report.billed)} hint="Value of those orders" />
+        <StatCard
+          label="Billed"
+          value={formatMoney(report.billed)}
+          hint={
+            report.reductions > 0
+              ? `Value of those orders, less ${formatMoney(report.reductions)} taken off`
+              : "Value of those orders"
+          }
+        />
         <StatCard
           label="Collected"
           value={formatMoney(report.collected)}
@@ -154,6 +162,17 @@ export default async function ReportsPage({
         />
       </section>
 
+      {report.reductions > 0 ? (
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard
+            label="Taken off"
+            value={formatMoney(report.reductions)}
+            hint="Damage and discounts, already out of Billed"
+            tone="amber"
+          />
+        </section>
+      ) : null}
+
       {report.setAsideJars > 0 ? (
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
@@ -180,7 +199,14 @@ export default async function ReportsPage({
       ) : null}
 
       <section>
-        <SectionHeading title="By product" subtitle="Quantity, value, and what it cost to make" />
+        <SectionHeading
+          title="By product"
+          subtitle={
+            report.reductions > 0
+              ? "Quantity, value, and what it cost to make — at the prices on the lines, before anything taken off"
+              : "Quantity, value, and what it cost to make"
+          }
+        />
         {report.products.length === 0 ? (
           <EmptyState>No orders in this period.</EmptyState>
         ) : (

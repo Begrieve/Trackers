@@ -108,6 +108,14 @@ model Order {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
+  /// TT cents taken off the total — a jar that got chipped, a goodwill
+  /// discount. The unit prices stay exactly as they were sold; the reduction
+  /// sits beside them so the books show both what it should have come to and
+  /// what was actually charged.
+  reductionTtd    Int     @default(0)
+  /// Why it was taken off, kept for later reference.
+  reductionReason String?
+
   customer  Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
   createdBy User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
   items     OrderItem[]
@@ -280,11 +288,11 @@ model TrackerBuy {
   id String @id @default(cuid())
 
   /// US cents of freight on the whole order.
-  shippingUsd Int @default(0)
+  shippingUsd     Int  @default(0)
   /// US cents of tax the vendor charged on the whole order.
-  taxUsd      Int @default(0)
+  taxUsd          Int  @default(0)
   /// TT cents paid on this side: duty, clearance, courier. Nothing to convert.
-  dutyTtd     Int @default(0)
+  dutyTtd         Int  @default(0)
   /// What the vendor actually charged in US cents, when it differs from the
   /// lines plus shipping plus tax. Null means the arithmetic is trusted. This
   /// is where a handling fee noticed only on the statement goes, rather than
@@ -293,7 +301,7 @@ model TrackerBuy {
   /// TT cents to one US dollar, times 10,000 — so 6.80 is stored as 68000.
   /// An integer for the same reason money is: a rate multiplies through every
   /// figure that follows it, and a float would drift.
-  rate        Int
+  rate            Int
 
   boughtOn  DateTime @default(now())
   reference String?
@@ -334,6 +342,12 @@ model TrackerOrder {
   createdById String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+
+  /// TT cents taken off the total — a device that came in scratched, a
+  /// goodwill discount. The unit prices stay exactly as they were sold.
+  reductionTtd    Int     @default(0)
+  /// Why it was taken off, kept for later reference.
+  reductionReason String?
 
   customer  Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
   createdBy User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -397,17 +411,17 @@ model TrackerPayment {
 // there is no material to pay for at all.
 
 model ArtPiece {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  description String?
-  active      Boolean  @default(true)
+  id                String   @id @default(cuid())
+  name              String   @unique
+  description       String?
+  active            Boolean  @default(true)
   /// What she usually asks, in TT cents. A starting point only: the price is
   /// settled on each piece.
   usualPriceTtd     Int?
   /// What the blank usually costs, in TT cents. Zero when the client brings
   /// their own.
   usualMaterialsTtd Int?
-  createdAt   DateTime @default(now())
+  createdAt         DateTime @default(now())
 
   items ArtOrderItem[]
 
@@ -425,6 +439,13 @@ model ArtOrder {
   createdById String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+
+  /// TT cents taken off the total — one glass of the set chipped, so that one
+  /// went cheaper. The piece keeps the price it was sold at; the reduction is
+  /// recorded separately, with its reason.
+  reductionTtd    Int     @default(0)
+  /// Why it was taken off, kept for later reference.
+  reductionReason String?
 
   customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
   createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -445,12 +466,12 @@ model ArtOrderItem {
   /// What this one actually is — "Blue bottle with hibiscus, for Ann".
   /// Every piece is different, so the description is the piece.
   detail   String?
-  quantity Int    @default(1)
+  quantity Int     @default(1)
 
   /// TT cents charged a piece, settled on this piece rather than a list.
-  unitPriceTtd Int
+  unitPriceTtd   Int
   /// TT cents the blank and paint cost a piece.
-  materialsTtd Int @default(0)
+  materialsTtd   Int     @default(0)
   /// The client brought the thing to be painted on, so there was nothing to
   /// buy. Kept apart from a cost of zero: one is a fact about the job, the
   /// other could just be a figure nobody filled in.

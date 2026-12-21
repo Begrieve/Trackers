@@ -57,6 +57,7 @@ async function kimchiTotals(): Promise<{ totals: AreaTotals; open: number }> {
     totals: totalsFor(
       orders.map((order) => ({
         status: order.status,
+        reductionTtd: order.reductionTtd,
         items: order.items.map((item) => ({
           quantity: item.quantity,
           unitPriceTtd: item.unitPrice,
@@ -76,6 +77,7 @@ async function trackerTotals(): Promise<{ totals: AreaTotals; open: number }> {
   const orders = await db.trackerOrder.findMany({
     select: {
       status: true,
+      reductionTtd: true,
       items: { select: { quantity: true, unitPriceTtd: true, unitCostTtd: true } },
       payments: { select: { amount: true } },
     },

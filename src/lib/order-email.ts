@@ -25,6 +25,9 @@ export type EmailableOrder = {
     varietyId: string | null;
   }[];
   payments: { amount: number }[];
+  /** TT cents taken off the total, if anything was. */
+  reductionTtd?: number;
+  reductionReason?: string | null;
 };
 
 export type OrderEmail = { subject: string; body: string };
@@ -96,7 +99,9 @@ export function buildOrderEmail(
 ): OrderEmail {
   const { varietyNames = {}, origin, stillToMake, shelf } = context;
   const jars = order.items.reduce((sum, i) => sum + i.quantity, 0);
-  const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const subtotal = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const reduction = Math.min(Math.max(order.reductionTtd ?? 0, 0), subtotal);
+  const total = subtotal - reduction;
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
 
   const subject = `🥬 Kimchi order — ${order.customer.name} — ${jars} ${jars === 1 ? "jar" : "jars"}`;
@@ -140,7 +145,14 @@ export function buildOrderEmail(
     if (rest > 0) lines.push(`   …and ${rest} more ${rest === 1 ? "batch" : "batches"} with some left`);
   }
 
-  lines.push("", `${moneyEmoji(total, paid, order.status)} Money`, `   ${moneyLine(total, paid, order.status)}`);
+  lines.push("", `${moneyEmoji(total, paid, order.status)} Money`);
+  if (reduction > 0) {
+    const why = order.reductionReason?.trim();
+    lines.push(
+      `   ${formatMoney(subtotal)} less ${formatMoney(reduction)}${why ? ` — ${why}` : ""}`,
+    );
+  }
+  lines.push(`   ${moneyLine(total, paid, order.status)}`);
 
   if (order.notes?.trim()) {
     lines.push("", "📝 Notes", `   ${order.notes.trim()}`);

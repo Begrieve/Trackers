@@ -3,7 +3,15 @@ import { notFound } from "next/navigation";
 import { getOrder, getOrders } from "@/lib/queries";
 import { BUCKET_CLASS, BUCKET_LABEL, bucketOf, orderMath } from "@/lib/ledger";
 import { formatDate, formatMoney, toDateInputValue } from "@/lib/money";
-import { deleteOrder, deletePayment, markPaidInFull, setOrderStatus, updateOrder } from "@/actions/orders";
+import {
+  deleteOrder,
+  deletePayment,
+  markPaidInFull,
+  setOrderReduction,
+  setOrderStatus,
+  updateOrder,
+} from "@/actions/orders";
+import { ReductionForm } from "@/components/reduction-form";
 import { PaymentForm } from "./payment-form";
 import { methodLabel } from "@/lib/payment-methods";
 import { readinessOf } from "@/lib/readiness";
@@ -235,9 +243,41 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           ))}
         </ul>
 
+        <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
+          {math.reduction > 0 ? (
+            <>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">At the prices on the jars</span>
+                <span className="tabular-nums text-fg">{formatMoney(math.subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">
+                  Taken off{order.reductionReason ? ` — ${order.reductionReason}` : ""}
+                </span>
+                <span className="tabular-nums text-danger">−{formatMoney(math.reduction)}</span>
+              </div>
+            </>
+          ) : null}
+          <div className="flex justify-between gap-3">
+            <span className="font-semibold text-fg">Total</span>
+            <span className="font-bold tabular-nums text-fg">{formatMoney(math.total)}</span>
+          </div>
+        </div>
+
         <div className="mt-3 border-t border-line pt-3">
           <EditItems orderId={order.id} items={order.items} products={products} />
         </div>
+      </section>
+
+      <section className="card p-4">
+        <ReductionForm
+          orderId={order.id}
+          subtotal={math.subtotal}
+          reductionTtd={order.reductionTtd}
+          reductionReason={order.reductionReason}
+          action={setOrderReduction}
+          placeholder="one jar chipped"
+        />
       </section>
 
       <EmailOrder email={email} recipients={recipients} />

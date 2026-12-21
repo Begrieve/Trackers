@@ -11,10 +11,11 @@ function standing(order: {
   status: string;
   items: { quantity: number; unitPriceTtd: number; unitCostTtd: number }[];
   payments: { amount: number }[];
+  reductionTtd: number;
 }) {
   if (order.status === "CANCELLED") return { label: "Cancelled", tone: "bg-surface-2 text-fg-muted ring-line" };
 
-  const { revenue } = marginOf(order.items);
+  const { revenue } = marginOf(order.items, order.reductionTtd);
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
   const owed = revenue - paid;
 
@@ -31,7 +32,9 @@ function standing(order: {
 export default async function TrackerOrdersPage() {
   const orders = await trackerOrdersWithTotals();
 
-  const earned = orders.filter(isEarned).reduce((sum, o) => sum + marginOf(o.items).profit, 0);
+  const earned = orders
+    .filter(isEarned)
+    .reduce((sum, o) => sum + marginOf(o.items, o.reductionTtd).profit, 0);
   const open = orders.filter((o) => o.status === "PENDING");
 
   return (
@@ -73,7 +76,7 @@ export default async function TrackerOrdersPage() {
         ) : (
           <div className="card divide-y divide-line">
             {orders.map((order) => {
-              const { revenue, profit } = marginOf(order.items);
+              const { revenue, profit } = marginOf(order.items, order.reductionTtd);
               const state = standing(order);
               const units = order.items.reduce((sum, i) => sum + i.quantity, 0);
 

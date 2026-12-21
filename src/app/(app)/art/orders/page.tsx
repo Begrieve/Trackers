@@ -29,9 +29,14 @@ export default async function ArtOrdersPage() {
 
   const shaped = orders.map((order) => {
     const lines = order.items.map(soldLineOf);
-    const { revenue, profit } = marginOf(lines);
+    const { revenue, profit } = marginOf(lines, order.reductionTtd);
     const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
-    const earned = isEarned({ status: order.status, items: lines, payments: order.payments });
+    const earned = isEarned({
+      status: order.status,
+      items: lines,
+      payments: order.payments,
+      reductionTtd: order.reductionTtd,
+    });
     return { order, revenue, profit, paid, earned };
   });
 

@@ -9,8 +9,10 @@ import { formatTtd, isEarned, marginOf, markupOf } from "@/lib/trackers";
 import {
   deleteTrackerOrder,
   removeTrackerPayment,
+  setTrackerOrderReduction,
   setTrackerOrderStatus,
 } from "@/actions/trackers";
+import { ReductionForm } from "@/components/reduction-form";
 import { TrackerPaymentForm } from "./payment-form";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +35,10 @@ export default async function TrackerOrderPage({
   });
   if (!order) notFound();
 
-  const { revenue, cost, profit, marginPct } = marginOf(order.items);
+  const { subtotal, reduction, revenue, cost, profit, marginPct } = marginOf(
+    order.items,
+    order.reductionTtd,
+  );
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
   const owed = Math.max(revenue - paid, 0);
   const earned = isEarned(order);
@@ -175,6 +180,7 @@ export default async function TrackerOrderPage({
                     }`}
                   >
                     {formatTtd(lineProfit)} profit
+                    {reduction > 0 ? " before what came off" : ""}
                   </p>
                 </div>
               </li>
@@ -187,11 +193,36 @@ export default async function TrackerOrderPage({
             <span className="text-fg-muted">Cost of the units</span>
             <span className="tabular-nums text-fg">{formatTtd(cost)}</span>
           </div>
+          {reduction > 0 ? (
+            <>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">At the prices on the lines</span>
+                <span className="tabular-nums text-fg">{formatTtd(subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">
+                  Taken off{order.reductionReason ? ` — ${order.reductionReason}` : ""}
+                </span>
+                <span className="tabular-nums text-danger">−{formatTtd(reduction)}</span>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between gap-3">
             <span className="font-semibold text-fg">Billed</span>
             <span className="font-bold tabular-nums text-fg">{formatTtd(revenue)}</span>
           </div>
         </div>
+      </section>
+
+      <section className="card p-4">
+        <ReductionForm
+          orderId={order.id}
+          subtotal={subtotal}
+          reductionTtd={order.reductionTtd}
+          reductionReason={order.reductionReason}
+          action={setTrackerOrderReduction}
+          placeholder="one came scratched"
+        />
       </section>
 
       <section className="card p-4">

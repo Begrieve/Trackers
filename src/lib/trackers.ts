@@ -19,7 +19,7 @@ export const RATE_SCALE = 10_000;
 
 // What an order is worth, and when it counts, is the same question in every
 // area of the business, so it lives in one place and is passed through here.
-export { marginOf, isEarned, type SoldLine, type Margin } from "./earnings";
+export { marginOf, isEarned, billedOf, subtotalOf, type SoldLine, type Margin } from "./earnings";
 import { marginOf, type Margin } from "./earnings";
 
 /** 6.80 becomes 68000. Throws rather than guess at something unreadable. */

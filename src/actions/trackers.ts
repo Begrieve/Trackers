@@ -9,9 +9,12 @@ import { fromDateInputValue, parseMoney } from "@/lib/money";
 import { isPaymentMethod, type PaymentMethodValue } from "@/lib/payment-methods";
 import { parseRate, priceWithMarkup } from "@/lib/trackers";
 import { latestUnitCost } from "@/lib/tracker-queries";
+import { readReduction } from "@/lib/reduction";
 import type { ActionState } from "./customers";
 
 function revalidateAll(orderId?: string) {
+  // The business dashboard carries the tracker profit, so it goes stale too.
+  revalidatePath("/");
   revalidatePath("/trackers");
   revalidatePath("/trackers/buys");
   revalidatePath("/trackers/orders");
@@ -427,4 +430,42 @@ export async function removeTrackerPayment(formData: FormData): Promise<void> {
 
   const payment = await db.trackerPayment.deleteMany({ where: { id } });
   if (payment.count > 0) revalidateAll(String(formData.get("orderId") ?? "") || undefined);
+}
+
+/**
+ * Something taken off this order's total — a device that came in scratched,
+ * or a price dropped to keep a customer. The lines keep the prices they were
+ * sold at; what came off is recorded here with its reason.
+ */
+export async function setTrackerOrderReduction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  const db = await getDb();
+
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!orderId) return { error: "Missing order" };
+
+  const order = await db.trackerOrder.findUnique({
+    where: { id: orderId },
+    include: { items: { select: { quantity: true, unitPriceTtd: true } } },
+  });
+  if (!order) return { error: "That order no longer exists." };
+
+  const subtotal = order.items.reduce((sum, i) => sum + i.quantity * i.unitPriceTtd, 0);
+  const read = readReduction({
+    amount: String(formData.get("amount") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+    subtotal,
+  });
+  if (!read.ok) return { error: read.error };
+
+  await db.trackerOrder.update({
+    where: { id: orderId },
+    data: { reductionTtd: read.amount, reductionReason: read.reason },
+  });
+
+  revalidateAll(orderId);
+  return { ok: true, message: read.amount > 0 ? "Taken off" : "Full price again" };
 }

@@ -40,6 +40,7 @@ export async function artOrders() {
 
 type OrderWithItems = {
   status: string;
+  reductionTtd?: number;
   items: {
     quantity: number;
     unitPriceTtd: number;
@@ -53,6 +54,7 @@ export function artTotals(orders: OrderWithItems[]): AreaTotals {
   return totalsFor(
     orders.map((order) => ({
       status: order.status,
+      reductionTtd: order.reductionTtd ?? 0,
       items: order.items.map(soldLineOf),
       payments: order.payments,
     })),

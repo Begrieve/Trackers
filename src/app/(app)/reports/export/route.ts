@@ -50,6 +50,7 @@ export async function GET(request: Request) {
     ["Orders", report.orderCount],
     ["Jars ordered", report.jars],
     ["Billed", money(report.billed)],
+    ["Taken off (damage, discounts)", money(report.reductions)],
     ["Collected", money(report.collected)],
     ["Still owed", money(report.outstanding)],
     ["Weight made (lb)", (report.weightMade / 16).toFixed(2)],

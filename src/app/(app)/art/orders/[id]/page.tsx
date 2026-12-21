@@ -7,7 +7,13 @@ import { formatDate, formatMoney, toDateInputValue } from "@/lib/money";
 import { methodLabel } from "@/lib/payment-methods";
 import { isEarned, marginOf } from "@/lib/earnings";
 import { soldLineOf } from "@/lib/art";
-import { deleteArtOrder, removeArtPayment, setArtOrderStatus } from "@/actions/art";
+import {
+  deleteArtOrder,
+  removeArtPayment,
+  setArtOrderReduction,
+  setArtOrderStatus,
+} from "@/actions/art";
+import { ReductionForm } from "@/components/reduction-form";
 import { ArtPaymentForm } from "./payment-form";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +33,18 @@ export default async function ArtOrderPage({ params }: { params: Promise<{ id: s
   if (!order) notFound();
 
   const lines = order.items.map(soldLineOf);
-  const { revenue, cost, profit, marginPct } = marginOf(lines);
+  const { subtotal, reduction, revenue, cost, profit, marginPct } = marginOf(
+    lines,
+    order.reductionTtd,
+  );
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
   const owed = Math.max(revenue - paid, 0);
-  const earned = isEarned({ status: order.status, items: lines, payments: order.payments });
+  const earned = isEarned({
+    status: order.status,
+    items: lines,
+    payments: order.payments,
+    reductionTtd: order.reductionTtd,
+  });
   const cancelled = order.status === "CANCELLED";
 
   return (
@@ -170,6 +184,7 @@ export default async function ArtOrderPage({ params }: { params: Promise<{ id: s
                     }`}
                   >
                     {formatMoney(lineProfit)} profit
+                    {reduction > 0 ? " before what came off" : ""}
                   </p>
                 </div>
               </li>
@@ -182,11 +197,35 @@ export default async function ArtOrderPage({ params }: { params: Promise<{ id: s
             <span className="text-fg-muted">What the blanks cost</span>
             <span className="tabular-nums text-fg">{formatMoney(cost)}</span>
           </div>
+          {reduction > 0 ? (
+            <>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">At the prices on the pieces</span>
+                <span className="tabular-nums text-fg">{formatMoney(subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-fg-muted">
+                  Taken off{order.reductionReason ? ` — ${order.reductionReason}` : ""}
+                </span>
+                <span className="tabular-nums text-danger">−{formatMoney(reduction)}</span>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between gap-3">
             <span className="font-semibold text-fg">Billed</span>
             <span className="font-bold tabular-nums text-fg">{formatMoney(revenue)}</span>
           </div>
         </div>
+      </section>
+
+      <section className="card p-4">
+        <ReductionForm
+          orderId={order.id}
+          subtotal={subtotal}
+          reductionTtd={order.reductionTtd}
+          reductionReason={order.reductionReason}
+          action={setArtOrderReduction}
+        />
       </section>
 
       <section className="card p-4">
