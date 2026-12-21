@@ -93,6 +93,11 @@ export type Report = {
   orderCount: number;
   jars: number;
   billed: number;
+  /**
+   * Taken off orders in the range — chipped jars, goodwill discounts. Already
+   * out of `billed`; reported on its own so a thin margin has a reason.
+   */
+  reductions: number;
   /** Payments received inside the range, whatever period the order came from. */
   collected: number;
   /** Still owed on orders placed inside the range. */
@@ -146,12 +151,14 @@ export function buildReport(orders: FullOrder[], batches: ReportBatch[], range: 
 
   let jars = 0;
   let billed = 0;
+  let reductions = 0;
   let outstanding = 0;
   const soldItems: { varietyId: string; quantity: number; jarWeightOz: number }[] = [];
 
   for (const order of scoped) {
     const math = orderMath(order);
     billed += math.total;
+    reductions += math.reduction;
     outstanding += Math.max(math.balance, 0);
 
     const person =
@@ -235,6 +242,7 @@ export function buildReport(orders: FullOrder[], batches: ReportBatch[], range: 
     orderCount: scoped.length,
     jars,
     billed,
+    reductions,
     collected,
     outstanding,
     weightMade: scopedBatches.reduce((sum, b) => sum + b.yields.reduce((n, y) => n + y.weightOz, 0), 0),

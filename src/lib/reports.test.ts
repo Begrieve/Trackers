@@ -322,3 +322,24 @@ test("a jar still to be handed over has left in no period at all", () => {
   assert.equal(buildReport([], [batch], rangeForPreset("all", NOW)).setAsideJars, 0);
   assert.equal(buildReport([], [batch], rangeForPreset("all", NOW)).setAsideCost, 0);
 });
+
+test("what was taken off orders is out of billed and reported on its own", () => {
+  const base = order({
+    id: "o1",
+    customerId: "c1",
+    customerName: "Grace Kim",
+    orderedAt: new Date(2026, 6, 2),
+    items: [["Napa 16 oz", 12, 2500]],
+    payments: [[27500, "CASH", new Date(2026, 6, 3)]],
+  });
+  const reduced = { ...base, reductionTtd: 2500, reductionReason: "one jar chipped" } as typeof base;
+
+  const report = buildReport([reduced], [], rangeForPreset("this-month", NOW));
+
+  assert.equal(report.billed, 27500);
+  assert.equal(report.reductions, 2500);
+  assert.equal(report.outstanding, 0);
+  assert.equal(report.people[0].billed, 27500);
+  // The per-product table still reads at the prices on the lines.
+  assert.equal(report.products[0].revenue, 30000);
+});

@@ -12,6 +12,11 @@ export type FullOrder = Order & {
 };
 
 export type OrderMath = {
+  /** What the jars come to at the prices they were sold at. */
+  subtotal: number;
+  /** Taken off that — a chipped jar, a discount — never more than the subtotal. */
+  reduction: number;
+  /** The subtotal less the reduction: what is actually being charged. */
   total: number;
   paid: number;
   /** Positive when the customer still owes; negative means they overpaid. */
@@ -31,8 +36,17 @@ export function orderMath(order: {
   status: Order["status"];
   items: { quantity: number; unitPrice: number }[];
   payments: { amount: number }[];
+  /**
+   * TT cents taken off the total, if anything was. Clamped here rather than
+   * trusted: the items can be corrected after a reduction was recorded, and a
+   * reduction bigger than the order it belongs to would hand the customer
+   * money back.
+   */
+  reductionTtd?: number;
 }): OrderMath {
-  const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const subtotal = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const reduction = Math.min(Math.max(order.reductionTtd ?? 0, 0), subtotal);
+  const total = subtotal - reduction;
   const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
   const cancelled = order.status === "CANCELLED";
   const delivered = order.status === "DELIVERED";
@@ -41,6 +55,8 @@ export function orderMath(order: {
   const owed = Math.max(balance, 0);
 
   return {
+    subtotal,
+    reduction,
     total,
     paid,
     balance,

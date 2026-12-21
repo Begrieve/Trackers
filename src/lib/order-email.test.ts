@@ -211,3 +211,18 @@ test("a count and a jar are separated by a proper multiplication sign", () => {
   assert.match(body, /   2 × Napa cabbage kimchi — 32 oz/);
   assert.ok(!/ 2 x /.test(body), "a lowercase x is a letter, not an operator");
 });
+
+test("the email says what came off the total and why", () => {
+  const { body } = buildOrderEmail(
+    order({ reductionTtd: 2500, reductionReason: "one jar chipped" }),
+  );
+  // TT$95.00 of jars, TT$25.00 off, so TT$70.00 is what gets collected.
+  assert.match(body, /TT\$95\.00 less TT\$25\.00 — one jar chipped/);
+  assert.match(body, /TT\$70\.00 to collect on delivery/);
+});
+
+test("an order with nothing off says nothing about reductions", () => {
+  const { body } = buildOrderEmail(order());
+  assert.doesNotMatch(body, / less /);
+  assert.match(body, /TT\$95\.00 to collect on delivery/);
+});

@@ -1,12 +1,6 @@
 import { getDb } from "@/lib/scope";
-import {
-  isEarned,
-  marginOf,
-  priceWithMarkup,
-  purchaseCosts,
-  stockLeft,
-  type SoldLine,
-} from "@/lib/trackers";
+import { priceWithMarkup, purchaseCosts, stockLeft, type SoldLine } from "@/lib/trackers";
+import { totalsFor } from "@/lib/earnings";
 
 /**
  * The tracker side, rolled up.
@@ -144,28 +138,14 @@ type OrderLike = {
   status: string;
   items: SoldLine[];
   payments: { amount: number }[];
+  /** TT cents taken off the total, if anything was. */
+  reductionTtd?: number;
 };
 
 export function rollUpTrackers(orders: OrderLike[], rows: TrackerRow[]): TrackerTotals {
-  let earned = 0;
-  let pending = 0;
-  let owed = 0;
-  let prepaid = 0;
-
-  for (const order of orders) {
-    if (order.status === "CANCELLED") continue;
-
-    const { profit, revenue } = marginOf(order.items);
-    const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
-
-    if (isEarned(order)) {
-      earned += profit;
-    } else {
-      pending += profit;
-      if (order.status === "DELIVERED") owed += Math.max(revenue - paid, 0);
-      else prepaid += Math.min(paid, revenue);
-    }
-  }
+  // The money half is the same question in every area, so it is answered in
+  // one place; only the stock on the shelf is particular to trackers.
+  const { earned, pending, owed, prepaid } = totalsFor(orders);
 
   return {
     earned,

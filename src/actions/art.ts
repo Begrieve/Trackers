@@ -7,6 +7,7 @@ import { getDb } from "@/lib/scope";
 import { requireUser } from "@/auth";
 import { fromDateInputValue, parseMoney } from "@/lib/money";
 import { isPaymentMethod, type PaymentMethodValue } from "@/lib/payment-methods";
+import { readReduction } from "@/lib/reduction";
 import type { ActionState } from "./customers";
 
 function revalidateAll(orderId?: string) {
@@ -301,4 +302,43 @@ export async function removeArtPayment(formData: FormData): Promise<void> {
 
   const removed = await db.artPayment.deleteMany({ where: { id } });
   if (removed.count > 0) revalidateAll(String(formData.get("orderId") ?? "") || undefined);
+}
+
+/**
+ * Something taken off this order's total — a chipped glass out of a set of
+ * twelve, say, handed over at a lower price. The piece keeps the price it was
+ * sold at; what came off is recorded here with its reason, and the profit
+ * follows the money actually charged.
+ */
+export async function setArtOrderReduction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  const db = await getDb();
+
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!orderId) return { error: "Missing order" };
+
+  const order = await db.artOrder.findUnique({
+    where: { id: orderId },
+    include: { items: { select: { quantity: true, unitPriceTtd: true } } },
+  });
+  if (!order) return { error: "That order no longer exists." };
+
+  const subtotal = order.items.reduce((sum, i) => sum + i.quantity * i.unitPriceTtd, 0);
+  const read = readReduction({
+    amount: String(formData.get("amount") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+    subtotal,
+  });
+  if (!read.ok) return { error: read.error };
+
+  await db.artOrder.update({
+    where: { id: orderId },
+    data: { reductionTtd: read.amount, reductionReason: read.reason },
+  });
+
+  revalidateAll(orderId);
+  return { ok: true, message: read.amount > 0 ? "Taken off" : "Full price again" };
 }

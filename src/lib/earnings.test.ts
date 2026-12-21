@@ -131,3 +131,66 @@ test("collected counts an overpayment in full, because the money did arrive", ()
 test("an area with nothing in it has collected nothing", () => {
   assert.equal(totalsFor([]).collected, 0);
 });
+
+// ── Something taken off the total ─────────────────────────────────────────
+
+test("a reduction comes off the billing, not off the cost of making it", () => {
+  // Twelve painted glasses at TT$50, one of them chipped, so TT$25 came off.
+  const lines = [sold(12, 5000, 1000)];
+  const m = marginOf(lines, 2500);
+
+  assert.equal(m.subtotal, 60000);
+  assert.equal(m.reduction, 2500);
+  assert.equal(m.revenue, 57500);
+  // The blank for the chipped one was still bought and painted.
+  assert.equal(m.cost, 12000);
+  assert.equal(m.profit, 45500);
+  assert.equal(m.marginPct, 79.1);
+});
+
+test("no reduction leaves the margin exactly as it was", () => {
+  const lines = [sold(12, 5000, 1000)];
+  assert.deepEqual(marginOf(lines, 0), marginOf(lines));
+});
+
+test("a reduction can never take an order past nothing, or add to it", () => {
+  const lines = [sold(1, 5000, 1000)];
+
+  assert.equal(marginOf(lines, 9999999).revenue, 0);
+  assert.equal(marginOf(lines, 9999999).reduction, 5000);
+  // A negative is money on, not money off, so it is ignored.
+  assert.equal(marginOf(lines, -2500).revenue, 5000);
+  assert.equal(marginOf(lines, -2500).reduction, 0);
+});
+
+test("an order paid down to its reduced total is settled, not short", () => {
+  const items = [sold(12, 5000, 1000)];
+  const paid = [{ amount: 57500 }];
+
+  // Without the reduction recorded it would read as TT$25 short forever.
+  assert.equal(isEarned({ status: "DELIVERED", items, payments: paid }), false);
+  assert.equal(
+    isEarned({ status: "DELIVERED", items, payments: paid, reductionTtd: 2500 }),
+    true,
+  );
+});
+
+test("an area counts the reduced profit, and only once it is paid", () => {
+  const items = [sold(12, 5000, 1000)];
+
+  const settled = totalsFor([
+    { status: "DELIVERED", items, payments: [{ amount: 57500 }], reductionTtd: 2500 },
+  ]);
+  assert.equal(settled.earned, 45500);
+  assert.equal(settled.pending, 0);
+  assert.equal(settled.owed, 0);
+  assert.equal(settled.collected, 57500);
+
+  // The same order with the reduction forgotten: still owed the difference.
+  const short = totalsFor([
+    { status: "DELIVERED", items, payments: [{ amount: 57500 }] },
+  ]);
+  assert.equal(short.earned, 0);
+  assert.equal(short.pending, 48000);
+  assert.equal(short.owed, 2500);
+});

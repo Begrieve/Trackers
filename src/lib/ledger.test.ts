@@ -95,3 +95,32 @@ test("roll-up totals cash to collect across both kinds of debt", () => {
   assert.equal(t.jarsOwed, 3);
   assert.equal(t.orderedValue, 2500 + 5000 + 1500);
 });
+
+// ── Something taken off the total ─────────────────────────────────────────
+
+test("a reduction lowers the total, so paying the reduced amount settles it", () => {
+  const order = { ...make("DELIVERED", [[12, 2500]], [27500]), reductionTtd: 2500 };
+  const m = orderMath(order);
+
+  assert.equal(m.subtotal, 30000);
+  assert.equal(m.reduction, 2500);
+  assert.equal(m.total, 27500);
+  assert.equal(m.balance, 0);
+  assert.equal(m.receivable, 0);
+  assert.equal(m.settled, true);
+  assert.equal(bucketOf(order, m), "SETTLED");
+});
+
+test("a reduction bigger than the order itself stops at the order", () => {
+  const m = orderMath({ ...make("PENDING", [[1, 2500]]), reductionTtd: 999999 });
+  assert.equal(m.reduction, 2500);
+  assert.equal(m.total, 0);
+  assert.equal(m.collectOnDelivery, 0);
+});
+
+test("an order with nothing taken off reads exactly as it did before", () => {
+  const order = make("DELIVERED", [[12, 2500]], [27500]);
+  assert.equal(orderMath(order).total, 30000);
+  assert.equal(orderMath(order).receivable, 2500);
+  assert.equal(orderMath({ ...order, reductionTtd: 0 }).total, 30000);
+});

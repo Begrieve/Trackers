@@ -8,6 +8,8 @@ import { requireUser } from "@/auth";
 import { parseMoney } from "@/lib/money";
 import type { ActionState } from "./customers";
 import { PAYMENT_METHODS, isPaymentMethod, type PaymentMethodValue } from "@/lib/payment-methods";
+import { readReduction } from "@/lib/reduction";
+import { orderMath } from "@/lib/ledger";
 
 
 
@@ -222,9 +224,9 @@ export async function markPaidInFull(formData: FormData): Promise<void> {
   });
   if (!order) return;
 
-  const total = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
-  const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
-  const balance = total - paid;
+  // Through the shared arithmetic, so anything taken off the total is taken
+  // off what "paid in full" collects too.
+  const { balance } = orderMath(order);
   if (balance <= 0) return;
 
   await db.payment.create({
@@ -362,4 +364,43 @@ export async function setItemBatch(formData: FormData): Promise<void> {
   revalidatePath("/batches");
   revalidatePath("/deliveries");
   revalidateAll(item.orderId);
+}
+
+/**
+ * Something taken off this order's total — a jar that got chipped on the way,
+ * or a price dropped for a good customer. The jars keep the prices they were
+ * sold at; what came off is recorded here with its reason, so the order can
+ * still settle on the money actually charged.
+ */
+export async function setOrderReduction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  const db = await getDb();
+
+  const orderId = String(formData.get("orderId") ?? "");
+  if (!orderId) return { error: "Missing order" };
+
+  const order = await db.order.findUnique({
+    where: { id: orderId },
+    include: { items: { select: { quantity: true, unitPrice: true } } },
+  });
+  if (!order) return { error: "That order no longer exists." };
+
+  const subtotal = order.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const read = readReduction({
+    amount: String(formData.get("amount") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+    subtotal,
+  });
+  if (!read.ok) return { error: read.error };
+
+  await db.order.update({
+    where: { id: orderId },
+    data: { reductionTtd: read.amount, reductionReason: read.reason },
+  });
+
+  revalidateAll(orderId);
+  return { ok: true, message: read.amount > 0 ? "Taken off" : "Full price again" };
 }
