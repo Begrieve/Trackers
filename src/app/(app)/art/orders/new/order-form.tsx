@@ -60,6 +60,10 @@ export function ArtOrderForm({
 }) {
   const [state, formAction] = useActionState<ActionState, FormData>(createArtOrder, {});
   const [lines, setLines] = useState<Record<string, Line>>({});
+  // A kind of piece she has not painted before, typed here rather than added
+  // to her list first — the same way a person who is not in the book yet gets
+  // a name typed into the box above.
+  const [fresh, setFresh] = useState({ ...BLANK, name: "" });
 
   const set = (id: string, patch: Partial<Line>) =>
     setLines((prev) => ({ ...prev, [id]: { ...BLANK, ...prev[id], ...patch } }));
@@ -77,28 +81,19 @@ export function ArtOrderForm({
     [pieces, lines],
   );
 
+  const freshQty = Math.max(Math.trunc(Number(fresh.quantity) || 0), 0);
+  const freshCounts = fresh.name.trim().length > 0 && freshQty > 0;
+  const freshPrice = cents(fresh.price);
+  const freshMaterials = fresh.supplied ? 0 : cents(fresh.materials);
+
   const total = useMemo(
     () =>
       active.reduce((sum, piece) => {
         const line = lines[piece.id];
         return sum + Math.trunc(Number(line?.quantity) || 0) * priceOf(piece, line);
-      }, 0),
-    [active, lines],
+      }, 0) + (freshCounts ? freshQty * freshPrice : 0),
+    [active, lines, freshCounts, freshQty, freshPrice],
   );
-
-  if (pieces.length === 0) {
-    return (
-      <div className="card p-4">
-        <p className="text-sm text-fg-muted">
-          Nothing to commission yet.{" "}
-          <Link href="/art" className="font-semibold text-danger underline">
-            Add what she makes
-          </Link>{" "}
-          first.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <form action={formAction} className="space-y-4">
@@ -271,6 +266,113 @@ export function ArtOrderForm({
           })}
         </ul>
 
+        <div className="mt-2 space-y-3 rounded-xl border border-dashed border-line-strong p-3">
+          <div>
+            <p className="font-semibold text-fg">…or something she hasn&rsquo;t painted before</p>
+            <p className="text-sm text-fg-muted">
+              Type it here and it goes on the order. It joins her list afterwards, so next time it
+              is just a count.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem]">
+            <label className="block min-w-0">
+              <span className="label">What she is painting</span>
+              <input
+                name="newPieceName"
+                className="field"
+                placeholder="Painted scented oil bottle"
+                value={fresh.name}
+                onChange={(e) => setFresh((f) => ({ ...f, name: e.target.value }))}
+              />
+            </label>
+            <label className="block min-w-0">
+              <span className="label">How many</span>
+              <input
+                name="newPieceQuantity"
+                type="number"
+                min={0}
+                placeholder="0"
+                className="field text-center tabular-nums"
+                value={fresh.quantity}
+                onChange={(e) => setFresh((f) => ({ ...f, quantity: e.target.value }))}
+              />
+            </label>
+          </div>
+
+          {fresh.name.trim() && freshQty === 0 ? (
+            <p className="text-sm font-medium text-fg-muted">Put in how many, and the rest opens up.</p>
+          ) : null}
+
+          {freshCounts ? (
+            <div className="space-y-3 rounded-xl bg-surface-2 p-3">
+              <label className="block min-w-0">
+                <span className="label">What is it?</span>
+                <input
+                  name="newPieceDetail"
+                  className="field"
+                  placeholder="Blue bottle with hibiscus, for Ann"
+                  value={fresh.detail}
+                  onChange={(e) => setFresh((f) => ({ ...f, detail: e.target.value }))}
+                />
+              </label>
+
+              <label className="flex items-center gap-2 text-sm text-fg-muted">
+                <input
+                  type="checkbox"
+                  name="newPieceSupplied"
+                  checked={fresh.supplied}
+                  onChange={(e) => setFresh((f) => ({ ...f, supplied: e.target.checked }))}
+                  className="h-4 w-4 accent-brand"
+                />
+                The client is bringing their own
+              </label>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block min-w-0">
+                  <span className="label">Price each (TT$)</span>
+                  <input
+                    name="newPiecePrice"
+                    inputMode="decimal"
+                    className="field"
+                    placeholder="250.00"
+                    value={fresh.price}
+                    onChange={(e) => setFresh((f) => ({ ...f, price: e.target.value }))}
+                  />
+                </label>
+
+                <label className="block min-w-0">
+                  <span className="label">Blank cost each (TT$)</span>
+                  <input
+                    name="newPieceMaterials"
+                    inputMode="decimal"
+                    className="field"
+                    disabled={fresh.supplied}
+                    placeholder={fresh.supplied ? "nothing to buy" : "0.00"}
+                    value={fresh.supplied ? "" : fresh.materials}
+                    onChange={(e) => setFresh((f) => ({ ...f, materials: e.target.value }))}
+                  />
+                </label>
+
+                <div className="min-w-0 self-end">
+                  <p className="label">Line</p>
+                  <p className="text-lg font-bold tabular-nums text-fg">
+                    {formatMoney(freshQty * freshPrice)}
+                  </p>
+                  <p
+                    className={`text-xs font-medium ${
+                      freshPrice - freshMaterials < 0 ? "text-danger" : "text-fg-muted"
+                    }`}
+                  >
+                    {formatMoney(freshQty * (freshPrice - freshMaterials))} profit
+                    {fresh.supplied ? " · their own blank" : ""}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
         <div className="mt-2 flex items-center justify-between border-t border-line pt-3">
           <span className="text-sm font-semibold text-fg-muted">Order total</span>
           <span className="text-xl font-bold tabular-nums text-fg">{formatMoney(total)}</span>
@@ -314,7 +416,7 @@ export function ArtOrderForm({
       ) : null}
 
       <div className="flex flex-wrap gap-3">
-        <Submit lines={active.length} total={total} />
+        <Submit lines={active.length + (freshCounts ? 1 : 0)} total={total} />
         <Link href="/art/orders" className="btn-secondary">
           Cancel
         </Link>
