@@ -148,7 +148,31 @@ export function ArtOrderForm({
 
             return (
               <li key={piece.id} className="space-y-2 py-3">
+                {/*
+                  One value per piece, whatever the row happens to be showing.
+                  The form posts these as parallel lists read off by position,
+                  and a control that is unticked or disabled posts nothing at
+                  all — which silently shifted every piece after it onto the
+                  wrong line. So the visible boxes are display only, and what
+                  is actually sent is written out here.
+                */}
                 <input type="hidden" name="pieceId" value={piece.id} />
+                <input type="hidden" name="detail" value={qty > 0 ? (line?.detail ?? "") : ""} />
+                <input
+                  type="hidden"
+                  name="unitPriceTtd"
+                  value={qty > 0 ? (line?.price ?? "") : ""}
+                />
+                <input
+                  type="hidden"
+                  name="materialsTtd"
+                  value={qty > 0 && !line?.supplied ? (line?.materials ?? "") : ""}
+                />
+                <input
+                  type="hidden"
+                  name="clientSupplied"
+                  value={qty > 0 && line?.supplied ? "on" : ""}
+                />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -176,7 +200,6 @@ export function ArtOrderForm({
                     <label className="block min-w-0">
                       <span className="label">What is it?</span>
                       <input
-                        name="detail"
                         className="field"
                         placeholder="Blue bottle with hibiscus, for Ann"
                         value={line?.detail ?? ""}
@@ -187,7 +210,6 @@ export function ArtOrderForm({
                     <label className="flex items-center gap-2 text-sm text-fg-muted">
                       <input
                         type="checkbox"
-                        name="clientSupplied"
                         checked={line?.supplied ?? false}
                         onChange={(e) => set(piece.id, { supplied: e.target.checked })}
                         className="h-4 w-4 accent-brand"
@@ -199,7 +221,6 @@ export function ArtOrderForm({
                       <label className="block min-w-0">
                         <span className="label">Price each (TT$)</span>
                         <input
-                          name="unitPriceTtd"
                           inputMode="decimal"
                           className="field"
                           placeholder={
@@ -215,7 +236,6 @@ export function ArtOrderForm({
                       <label className="block min-w-0">
                         <span className="label">Blank cost each (TT$)</span>
                         <input
-                          name="materialsTtd"
                           inputMode="decimal"
                           className="field"
                           disabled={line?.supplied ?? false}
@@ -245,14 +265,7 @@ export function ArtOrderForm({
                       </div>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    <input type="hidden" name="detail" value="" />
-                    <input type="hidden" name="unitPriceTtd" value="" />
-                    <input type="hidden" name="materialsTtd" value="" />
-                    <input type="hidden" name="clientSupplied" value="" />
-                  </>
-                )}
+                ) : null}
               </li>
             );
           })}
