@@ -134,8 +134,20 @@ export async function createArtOrder(_prev: ActionState, formData: FormData): Pr
     customerId = existing?.id ?? (await db.customer.create({ data: { name: newCustomerName } })).id;
   }
 
+  // A kind of piece she has not painted before, typed straight into the
+  // order rather than added to her list first — the same move as typing a
+  // name for someone who is not in the book yet.
+  const freshName = String(formData.get("newPieceName") ?? "").trim();
+  const freshQtyRaw = Number(String(formData.get("newPieceQuantity") ?? "").trim() || 0);
+  const freshQty = Number.isFinite(freshQtyRaw) ? Math.trunc(freshQtyRaw) : 0;
+  const hasFresh = freshName.length > 0 && freshQty > 0;
+
   const lines = readLines(formData);
-  if (lines.length === 0) return { error: "Add at least one piece with a quantity." };
+  if (lines.length === 0 && !hasFresh) {
+    return { error: "Add at least one piece with a quantity." };
+  }
+  if (freshName && freshQty <= 0) return { error: `How many ${freshName}?` };
+  if (!freshName && freshQty > 0) return { error: "What is the new piece called?" };
 
   const pieces = await db.artPiece.findMany({
     where: { id: { in: lines.map((l) => l.pieceId) } },
@@ -187,6 +199,65 @@ export async function createArtOrder(_prev: ActionState, formData: FormData): Pr
       unitPriceTtd,
       materialsTtd,
       clientSupplied: line.clientSupplied,
+    });
+  }
+
+  if (hasFresh) {
+    const supplied = formData.get("newPieceSupplied") === "on";
+
+    // There is no list price to fall back on for something being painted for
+    // the first time, so the price has to be said.
+    const rawPrice = String(formData.get("newPiecePrice") ?? "").trim();
+    if (!rawPrice) return { error: `What are you charging for the ${freshName}?` };
+    let unitPriceTtd: number;
+    try {
+      unitPriceTtd = parseMoney(rawPrice);
+    } catch {
+      return { error: "Enter the price like 250.00" };
+    }
+    if (unitPriceTtd < 0) return { error: "A price cannot be negative." };
+
+    let materialsTtd = 0;
+    if (!supplied) {
+      const rawMaterials = String(formData.get("newPieceMaterials") ?? "").trim();
+      if (rawMaterials) {
+        try {
+          materialsTtd = parseMoney(rawMaterials);
+        } catch {
+          return { error: "Enter the materials cost like 40.00" };
+        }
+      }
+      if (materialsTtd < 0) return { error: "A cost cannot be negative." };
+    }
+
+    // Match what is already on her list rather than making a near-twin of it,
+    // the same way a person typed in by name is matched before being made.
+    // One she had switched off is being painted again, so it comes back on.
+    const existing = await db.artPiece.findFirst({
+      where: { name: { equals: freshName, mode: "insensitive" } },
+    });
+    const piece = existing
+      ? existing.active
+        ? existing
+        : await db.artPiece.update({ where: { id: existing.id }, data: { active: true } })
+      : await db.artPiece.create({
+          data: {
+            name: freshName,
+            usualPriceTtd: unitPriceTtd,
+            // What a blank costs is not known from a job where the client
+            // brought their own, so it stays unsaid rather than becoming zero.
+            usualMaterialsTtd: supplied ? null : materialsTtd,
+          },
+        });
+
+    prepared.push({
+      pieceId: piece.id,
+      name: piece.name,
+      detail: String(formData.get("newPieceDetail") ?? "").trim() || null,
+      quantity: freshQty,
+      unitPriceTtd,
+      materialsTtd,
+      clientSupplied: supplied,
     });
   }
 
